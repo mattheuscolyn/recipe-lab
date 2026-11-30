@@ -26,9 +26,23 @@ describe('Generate Week interactive preview', () => {
     expect(screen.getByRole('heading', { name: 'Add a personal recipe' })).toBeInTheDocument()
     expect(screen.getByText(/Storage notes remain notes until separately safety-reviewed/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save recipe' })).toBeDisabled()
-    expect(screen.getByLabelText(/I confirm I can use this recipe privately/i)).not.toBeChecked()
+    expect(screen.getByLabelText(/I checked the portions, time, selected ingredients/i)).not.toBeChecked()
     expect(screen.getByLabelText('Search ingredient 1')).toBeInTheDocument()
     expect(screen.getByLabelText(/Source or reference URL/i)).toBeInTheDocument()
+  })
+
+  it('lets the household review an imported source recipe without re-entering its planning facts', async () => {
+    const user = userEvent.setup()
+    render(<GenerateWeekExperience weekStart="2027-06-07" timeZone="America/Los_Angeles" pantry={[]} onWeekChange={() => undefined}/>)
+    expect(screen.getByRole('heading', { name: /Review and enable any of 25 recipes/i })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Search imported recipes'), 'Simply Perfect Pancakes')
+    expect(screen.getByText(/12 large pancakes/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open original source/i })).toHaveAttribute('href', expect.stringContaining('kingarthurbaking.com'))
+    await user.click(screen.getByRole('button', { name: 'Review & enable' }))
+    expect(screen.getByLabelText('Recipe name')).toHaveValue('Simply Perfect Pancakes')
+    expect(screen.getByLabelText('Output portions')).toHaveValue(4)
+    expect(screen.getAllByText(/^Source:/).length).toBeGreaterThan(1)
+    expect(screen.getByLabelText(/I checked the portions, time, selected ingredients/i)).not.toBeChecked()
   })
 
   it('browses immutable personal history and opens edits as a new revision', async () => {

@@ -20,6 +20,7 @@ export type GenerateWeekPreviewConfiguration = {
   sundayPrep: boolean
   maxDinnerActiveMinutes: number
   officeLunches: boolean
+  cookLunchAtHome?: boolean
   avoidedRecipeIds: string[]
   preferredRecipeIds: string[]
   householdVotes?: Record<string, { personA: HouseholdVote; personB: HouseholdVote }>
@@ -57,9 +58,10 @@ const keyFor = (date: string, meal: MealKind) => `${date}-${meal}`
 export function previewCatalog(mode: GenerateWeekMode, personalRecipes: RecipeV3[] = []) {
   if (mode === 'demo') return { recipes: g3aSyntheticRecipes, assessments: g3aSyntheticServiceAssessments, label: 'Synthetic demo recipes', productionEligibleCount: 0, personalEligibleCount: 0 }
   const applied = applyRecipeApprovalManifest(reviewedRecipeCatalogV3, recipeApprovalManifestV3)
-  const productionRecipes = applied.activeRecipes.filter(({ review }) => review.readiness.recommendationReady)
+  const productionRecipes = applied.activeRecipes.filter(({ review, source }) => review.readiness.recommendationReady && source.rights.factualMetadataUse === 'approved')
   const eligiblePersonalRecipes = personalRecipes.filter(({ review }) => review.readiness.recommendationReady)
-  const recipes = [...productionRecipes, ...eligiblePersonalRecipes]
+  const privateIds = new Set(eligiblePersonalRecipes.map(({ identity }) => identity.recipeId))
+  const recipes = [...productionRecipes.filter(({ identity }) => !privateIds.has(identity.recipeId)), ...eligiblePersonalRecipes]
   const revisionKeys = new Set(recipes.map(({ identity }) => `${identity.recipeId}:${identity.revisionId}`))
   return {
     recipes,
@@ -74,6 +76,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
   const catalog = previewCatalog(configuration.mode, configuration.personalRecipes)
   const dates = Array.from({ length: 7 }, (_, index) => shiftIsoDate(configuration.weekStart, index))
   const meals: MealKind[] = ['breakfast', 'lunch', 'dinner']
+  const cookLunchAtHome = configuration.cookLunchAtHome === true && !configuration.officeLunches
   const recipeById = new Map(catalog.recipes.map((recipe) => [recipe.identity.recipeId, recipe]))
   const mealRequirements = dates.flatMap((date) => meals.map((meal) => {
     const override = configuration.overrides?.[keyFor(date, meal)] ?? {}
@@ -89,11 +92,11 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
       requestedPortions: skipped ? 0 : portions,
       status: skipped ? 'skipped' as const : 'unplanned' as const,
       constraints: {
-        maxActiveMinutes: meal === 'breakfast' ? 25 : meal === 'lunch' ? 10 : configuration.maxDinnerActiveMinutes,
-        maxElapsedMinutes: meal === 'breakfast' ? 90 : meal === 'lunch' ? 15 : 120,
+        maxActiveMinutes: meal === 'breakfast' ? 25 : meal === 'lunch' ? (cookLunchAtHome ? 30 : 10) : configuration.maxDinnerActiveMinutes,
+        maxElapsedMinutes: meal === 'breakfast' ? 90 : meal === 'lunch' ? (cookLunchAtHome ? 60 : 15) : 120,
         mustUseIngredientIds: [],
         avoidRecipeIds: override.avoidRecipeIds ?? [],
-        allowLunchCooking: false,
+        allowLunchCooking: cookLunchAtHome,
       },
       lock: { locked, reason: locked ? 'Locked in the interactive draft preview.' : null },
     }
@@ -102,6 +105,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
     ...(configuration.sundayPrep ? [{ cookingWindowId: 'cooking-window-sunday-prep', start: localDateTimeToIso(shiftIsoDate(configuration.weekStart, -1), '09:00', configuration.timeZone), end: localDateTimeToIso(shiftIsoDate(configuration.weekStart, -1), '15:00', configuration.timeZone), maxActiveMinutes: 90 }] : []),
     ...dates.flatMap((date) => [
       { cookingWindowId: `cooking-window-${date}-breakfast`, start: localDateTimeToIso(date, '06:30', configuration.timeZone), end: localDateTimeToIso(date, '08:00', configuration.timeZone), maxActiveMinutes: 25 },
+      ...(cookLunchAtHome ? [{ cookingWindowId: `cooking-window-${date}-lunch`, start: localDateTimeToIso(date, '11:00', configuration.timeZone), end: localDateTimeToIso(date, '12:00', configuration.timeZone), maxActiveMinutes: 30 }] : []),
       { cookingWindowId: `cooking-window-${date}-prep`, start: localDateTimeToIso(date, '14:00', configuration.timeZone), end: localDateTimeToIso(date, '17:00', configuration.timeZone), maxActiveMinutes: 60 },
       { cookingWindowId: `cooking-window-${date}-dinner`, start: localDateTimeToIso(date, '17:00', configuration.timeZone), end: localDateTimeToIso(date, '19:00', configuration.timeZone), maxActiveMinutes: configuration.maxDinnerActiveMinutes },
     ]),

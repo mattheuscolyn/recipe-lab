@@ -3,6 +3,7 @@ import { canonicalIngredients } from '../data/pilotCatalog'
 import { g3aCompleteWeekRequest } from './g3aWeekFixtures'
 import { personalDataV3Schema, type PersonalDataV3 } from './personalDataV3'
 import { generateWeekDraft, type WeekDraft } from './weekGeneratorV3'
+import { requestSavedWeekEdit } from './savedWeekEdits'
 import {
   ACCEPTED_WEEK_PLAN_KEY,
   ACCEPTED_WEEK_PLAN_PENDING_KEY,
@@ -58,6 +59,20 @@ function authorizedTestRequest() {
 }
 
 describe('generated week acceptance foundation', () => {
+  it('edits the saved request without resetting unrelated dates, skips, windows or preferences', () => {
+    const request = authorizedTestRequest()
+    const plan = reviewWeekDraftAcceptance({ mode: 'real', request, draft, current: emptyPersonalData(), acceptedAt: '2027-01-20T12:00:00.000Z' }).candidate!
+    const meal = plan.draft.meals.find(({ status, meal }) => status === 'planned' && meal === 'dinner')!
+    const change = { date: meal.date, meal: meal.meal } as const
+    const resized = requestSavedWeekEdit(plan, { ...change, action: 'portions', portions: 3 }, request.pantry, [])
+    expect(resized.generationRequest.lockedChoices).toContainEqual(expect.objectContaining({ mealRequirementId: meal.mealRequirementId, recipeId: meal.recipeId }))
+    expect(resized.request.lockedChoices).toEqual(request.lockedChoices)
+    expect(resized.request.cookingWindows).toEqual(request.cookingWindows)
+    expect(resized.request.preferences).toEqual(request.preferences)
+    expect(resized.request.mealRequirements.filter(({ mealRequirementId }) => mealRequirementId !== meal.mealRequirementId)).toEqual(request.mealRequirements.filter(({ mealRequirementId }) => mealRequirementId !== meal.mealRequirementId))
+    const skipped = requestSavedWeekEdit(plan, { ...change, action: 'skip' }, request.pantry, [])
+    expect(skipped.request.mealRequirements.find(({ mealRequirementId }) => mealRequirementId === meal.mealRequirementId)).toMatchObject({ status: 'skipped', requestedPortions: 0 })
+  })
   it('rejects demo mode and synthetic recipe snapshots regardless of readiness', () => {
     const demo = reviewWeekDraftAcceptance({ mode: 'demo', request: g3aCompleteWeekRequest, draft, current: emptyPersonalData(), acceptedAt: '2027-01-20T12:00:00.000Z' })
     expect(demo.status).toBe('blocked')

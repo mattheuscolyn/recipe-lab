@@ -80,6 +80,7 @@ export function reviewWeekDraftAcceptance(input: {
   current: PersonalDataV3
   acceptedAt: string
   confirmReplaceProspective?: boolean
+  unlockMealRequirementId?: string
 }): AcceptanceReview {
   const request = planningRequestSchema.parse(input.request)
   const draft = weekDraftSchema.parse(input.draft)
@@ -104,7 +105,7 @@ export function reviewWeekDraftAcceptance(input: {
 
   const existingProspective = current.mealRequirements.filter((item) => inHorizon(item.date, request) && !historicalRequirementIds.has(item.mealRequirementId))
   if (existingProspective.length && !input.confirmReplaceProspective) warnings.push({ code: 'existing-prospective-plan', message: 'This week already contains prospective or manual planning data. Explicit replacement confirmation is required.', entityIds: existingProspective.map(({ mealRequirementId }) => mealRequirementId) })
-  const lockedConflicts = existingProspective.filter(({ lock }) => lock.locked).filter((existing) => {
+  const lockedConflicts = existingProspective.filter(({ lock, mealRequirementId }) => lock.locked && mealRequirementId !== input.unlockMealRequirementId).filter((existing) => {
     const proposed = request.mealRequirements.find((item) => item.date === existing.date && item.meal === existing.meal)
     const proposedMeal = draft.meals.find((item) => item.date === existing.date && item.meal === existing.meal)
     if (!proposed || !proposed.lock.locked || proposed.requestedPortions !== existing.requestedPortions || !proposedMeal || proposedMeal.status !== 'planned') return true
