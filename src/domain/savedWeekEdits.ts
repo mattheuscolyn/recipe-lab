@@ -1,4 +1,5 @@
-import { planningRequestSchema } from './generatorV3'
+import { planningRequestSchema, type PlanningRequest } from './generatorV3'
+import type { WeekDraft } from './weekGeneratorV3'
 import type { PantryAvailability } from './planningGroceryV3'
 import type { RecipeV3 } from './recipeV3'
 import type { AcceptedWeekPlan } from './weekDraftAcceptanceV3'
@@ -8,6 +9,26 @@ export type SavedWeekEdit = {
   meal: 'breakfast' | 'lunch' | 'dinner'
   action: 'portions' | 'skip' | 'restore' | 'try-another' | 'lock'
   portions?: number
+}
+
+export function pinOtherMealChoices(request: PlanningRequest, draft: WeekDraft, targetId: string): PlanningRequest {
+  const pinned = structuredClone(request)
+  const revisions = new Set(pinned.recipeSnapshot.map(({ identity }) => identity.revisionId))
+  for (const meal of draft.meals) {
+    if (meal.mealRequirementId === targetId || meal.status !== 'planned' || !meal.recipeId || !meal.recipeRevisionId || !revisions.has(meal.recipeRevisionId)) continue
+    const requirement = pinned.mealRequirements.find(({ mealRequirementId }) => mealRequirementId === meal.mealRequirementId)
+    if (!requirement || requirement.status === 'skipped' || requirement.lock.locked) continue
+    requirement.lock = { locked: true, reason: 'Keep the existing choice during this edit.' }
+    pinned.lockedChoices.push({ mealRequirementId: meal.mealRequirementId, recipeId: meal.recipeId, recipeRevisionId: meal.recipeRevisionId })
+  }
+  return planningRequestSchema.parse(pinned)
+}
+
+export function preservedOtherMeals(previous: WeekDraft, updated: WeekDraft, targetId: string) {
+  return previous.meals.filter((meal) => meal.mealRequirementId !== targetId && meal.status === 'planned').every((meal) => {
+    const next = updated.meals.find(({ mealRequirementId }) => mealRequirementId === meal.mealRequirementId)
+    return next?.recipeId === meal.recipeId && next?.recipeRevisionId === meal.recipeRevisionId && next?.requestedPortions === meal.requestedPortions
+  })
 }
 
 export function requestSavedWeekEdit(plan: AcceptedWeekPlan, edit: SavedWeekEdit, pantry: PantryAvailability[], recipes: RecipeV3[]) {

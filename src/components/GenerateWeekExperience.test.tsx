@@ -13,10 +13,10 @@ describe('Generate Week interactive preview', () => {
     const user = userEvent.setup()
     render(<GenerateWeekExperience weekStart="2027-06-07" timeZone="America/Los_Angeles" pantry={[]} onWeekChange={() => undefined}/>)
     expect(screen.getByText(/0 authorized production recipes plus 0 browser-local personal recipes/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Generate Week' }))
-    expect(await screen.findByLabelText('Generated draft summary')).toHaveTextContent('0/21')
+    await user.click(screen.getByRole('button', { name: 'Generate my week' }))
+    expect(await screen.findByLabelText('Generated draft summary')).toHaveTextContent('0/7')
     expect(screen.getByText('Meal plan incomplete')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /21 meals need a decision/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /7 meals need a decision/i })).toBeInTheDocument()
   })
 
   it('exposes a streamlined local-only recipe path with explicit fresh-use boundaries', async () => {
@@ -67,7 +67,7 @@ describe('Generate Week interactive preview', () => {
     const user = userEvent.setup()
     render(<GenerateWeekExperience weekStart="2027-06-07" timeZone="America/Los_Angeles" pantry={[]} currentPersonalData={emptyV3} onWeekChange={() => undefined}/>)
     await user.click(screen.getByRole('button', { name: 'Try synthetic demo' }))
-    await user.click(screen.getByRole('button', { name: 'Generate Week' }))
+    await user.click(screen.getByRole('button', { name: 'Generate my week' }))
     const reviewButton = await screen.findByRole('button', { name: 'Review proposed acceptance' }, { timeout: 30_000 })
     await user.clear(screen.getByLabelText('dinner default portions'))
     await user.type(screen.getByLabelText('dinner default portions'), '3')
