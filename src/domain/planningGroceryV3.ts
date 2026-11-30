@@ -11,6 +11,7 @@ export const pantryAvailabilitySchema = z.object({
   variantId: z.string().regex(/^variant-[a-z0-9-]+$/),
   confidence: z.enum(['confirmed-measured', 'confirmed-unquantified', 'likely-owned', 'unknown', 'missing']),
   quantity: z.object({ amount: z.number().nonnegative().finite(), unit: unitCodeSchema }).nullable(),
+  bestBy: z.iso.date().nullable().optional(),
 }).superRefine((availability, context) => {
   if (availability.confidence === 'confirmed-measured' && !availability.quantity) context.addIssue({ code: 'custom', path: ['quantity'], message: 'Confirmed measured availability needs a quantity' })
   if (availability.confidence !== 'confirmed-measured' && availability.quantity) context.addIssue({ code: 'custom', path: ['quantity'], message: 'Only confirmed measured availability may reduce demand' })
@@ -76,6 +77,7 @@ export function buildBatchGroceryDemand(input: {
   batches: Batch[]
   scope: 'historical' | 'outstanding'
   pantry?: PantryAvailability[]
+  batchDates?: ReadonlyMap<string, string>
   includeOptional?: boolean
   ingredientSelections?: BatchIngredientSelection[]
 }): BatchGroceryDemand {
@@ -161,9 +163,26 @@ export function buildBatchGroceryDemand(input: {
     const measured = exactPantry.filter((availability) => availability.confidence === 'confirmed-measured')
     const check = [...exactPantry.filter((availability) => availability.confidence !== 'confirmed-measured'), ...wrongVariantPantry]
     let pantryApplied = 0
+    const matchedAvailabilityIds: string[] = []
+    const outstandingByDate = contributions.filter(({ amount }) => amount !== null)
+      .map(({ batchId, amount }) => ({ date: input.batchDates?.get(batchId), remaining: amount! }))
+      .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
     const pantryUncertainties = wrongVariantPantry.map(({ availabilityId, variantId: pantryVariantId }) => `${availabilityId}: pantry variant ${pantryVariantId} does not match required variant ${variantId}.`)
-    for (const availability of measured) {
-      try { pantryApplied += convertQuantity(availability.quantity!, ingredient.baseUnit, ingredient).amount }
+    for (const availability of measured.sort((a, b) => (a.bestBy ?? '9999').localeCompare(b.bestBy ?? '9999'))) {
+      try {
+        let available = convertQuantity(availability.quantity!, ingredient.baseUnit, ingredient).amount
+        for (const contribution of outstandingByDate) {
+          if (input.batchDates && availability.bestBy && (!contribution.date || contribution.date > availability.bestBy)) continue
+          const applied = Math.min(available, contribution.remaining)
+          if (applied > 0) {
+            pantryApplied += applied
+            available -= applied
+            contribution.remaining -= applied
+            if (!matchedAvailabilityIds.includes(availability.availabilityId)) matchedAvailabilityIds.push(availability.availabilityId)
+          }
+          if (!available) break
+        }
+      }
       catch (error) {
         check.push(availability)
         pantryUncertainties.push(`${availability.availabilityId}: ${error instanceof Error ? error.message : 'Pantry unit is incompatible.'}`)
@@ -189,7 +208,7 @@ export function buildBatchGroceryDemand(input: {
         applied: pantryApplied,
         toBuy: unresolved ? null : knownToBuy,
         knownToBuy,
-        matchedAvailabilityIds: measured.filter((availability) => !check.includes(availability)).map(({ availabilityId }) => availabilityId),
+        matchedAvailabilityIds,
         checkAvailabilityIds: [...new Set(check.map(({ availabilityId }) => availabilityId))],
       },
     }

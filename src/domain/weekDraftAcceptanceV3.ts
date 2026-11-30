@@ -1,3 +1,4 @@
+import { cookingProgressChanges, loadWeeklyOperations } from './weeklyOperations'
 import { z } from 'zod'
 import { planningRequestSchema, type PlanningRequest } from './generatorV3'
 import { personalDataV3Schema, type PersonalDataV3 } from './personalDataV3'
@@ -36,9 +37,16 @@ export const acceptedWeekPlanEnvelopeSchema = z.object({
   fingerprint: fingerprintSchema,
   current: acceptedWeekPlanSchema,
   previous: acceptedWeekPlanSchema.nullable(),
+  weeks: z.record(z.iso.date(), acceptedWeekPlanSchema).optional(),
 })
 
 export type AcceptedWeekPlanEnvelope = z.infer<typeof acceptedWeekPlanEnvelopeSchema>
+export function savedWeekFor(envelope: AcceptedWeekPlanEnvelope | null, week: string): AcceptedWeekPlanEnvelope | null {
+  if (!envelope || envelope.current.request.horizon.start === week) return envelope
+  const archived = envelope.weeks?.[week] ?? (envelope.previous?.request.horizon.start === week ? envelope.previous : null)
+  return archived ? { ...envelope, current: archived, fingerprint: acceptedWeekPlanFingerprint(archived), previous: null } : null
+}
+
 export type AcceptanceIssue = { code: string; message: string; entityIds: string[] }
 export type AcceptanceReview = {
   status: 'ready' | 'blocked'
@@ -217,13 +225,29 @@ export function persistAcceptedWeekPlanTransaction(storage: AcceptanceStorage | 
   const currentFingerprint = loaded.envelope?.fingerprint ?? null
   if (currentFingerprint !== expectedFingerprint) return { persisted: false, envelope: null, error: 'The accepted plan changed in another tab. Reload and review the new version.' }
   try {
+    const operations = loadWeeklyOperations(storage)
+    const priorWeek = savedWeekFor(loaded.envelope, parsed.data.request.horizon.start)?.current
+    if (priorWeek && cookingProgressChanges(operations, priorWeek, parsed.data)) return { persisted: false, envelope: null, error: 'This change would replace a prepared batch or an eaten meal. Keep the recorded meals and change only future meals.' }
     const authoritativePersonalData = loaded.envelope?.current.personalData ?? (() => {
       const raw = storage.getItem('recipe-lab.personal.v3')
       return raw ? personalDataV3Schema.parse(JSON.parse(raw)) : null
     })()
     if (authoritativePersonalData && personalDataV3Fingerprint(authoritativePersonalData) !== parsed.data.basePersonalDataFingerprint) return { persisted: false, envelope: null, error: 'Personal planning data changed after review. Regenerate and review before saving.' }
   } catch { return { persisted: false, envelope: null, error: 'Current personal planning data is unreadable; saving was blocked.' } }
-  const envelope = acceptedWeekPlanEnvelopeSchema.parse({ schemaVersion: 1, revision: (loaded.envelope?.revision ?? 0) + 1, fingerprint: acceptedWeekPlanFingerprint(parsed.data), current: parsed.data, previous: loaded.envelope?.current ?? null })
+  const weeks = { ...loaded.envelope?.weeks }
+  for (const prior of [loaded.envelope?.previous, loaded.envelope?.current]) {
+    if (prior && prior.request.horizon.start !== parsed.data.request.horizon.start) {
+      const used = new Set([
+        ...prior.draft.meals.flatMap(({ recipeRevisionId }) => recipeRevisionId ? [recipeRevisionId] : []),
+        ...prior.draft.batches.map(({ recipeRevisionId }) => recipeRevisionId),
+        ...prior.request.lockedChoices.map(({ recipeRevisionId }) => recipeRevisionId),
+        ...prior.request.preparedLots.map(({ recipeRevisionId }) => recipeRevisionId),
+      ])
+      weeks[prior.request.horizon.start] = { ...prior, request: { ...prior.request, recipeSnapshot: prior.request.recipeSnapshot.filter(({ identity }) => used.has(identity.revisionId)) } }
+    }
+  }
+  delete weeks[parsed.data.request.horizon.start]
+  const envelope = acceptedWeekPlanEnvelopeSchema.parse({ schemaVersion: 1, revision: (loaded.envelope?.revision ?? 0) + 1, fingerprint: acceptedWeekPlanFingerprint(parsed.data), current: parsed.data, previous: loaded.envelope?.current ?? null, ...(Object.keys(weeks).length ? { weeks } : {}) })
   const raw = JSON.stringify(envelope)
   try {
     storage.setItem(ACCEPTED_WEEK_PLAN_PENDING_KEY, raw)

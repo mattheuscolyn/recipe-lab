@@ -2,9 +2,10 @@ import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient } from './catalog'
 import { enumerateGeneratorCandidates, type CandidateEnumerationOptions, type EnumeratedCandidateRoute } from './candidateEnumerationV3'
 import { cookingEffortScale, planningRequestSchema, rejectedReasonSchema, type PlanningRequest } from './generatorV3'
-import { buildBatchGroceryDemand, type BatchGroceryDemand, type BatchIngredientSelection } from './planningGroceryV3'
+import { buildBatchGroceryDemand, type BatchGroceryDemand } from './planningGroceryV3'
 import { createBasketPricer } from './basketPricing'
-import { allocateBatchToMeals, batchSchema, cookEventSchema, mealAllocationSchema, planCookingBatch, scheduleCookEvent, type Batch, type CookEvent, type MealAllocation } from './planningV3'
+import { convertQuantity } from './units'
+import { allocateBatchToMeals, batchSchema, cookEventSchema, localDateForInstant, mealAllocationSchema, planCookingBatch, scheduleCookEvent, type Batch, type CookEvent, type MealAllocation } from './planningV3'
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-[a-z0-9-]+$`))
 
@@ -326,9 +327,12 @@ function planScore(request: PlanningRequest, routes: RealizedRoute[], recent: Se
     if (preference?.dislikedVotes) dislikedMealCount += route.allocations.length
   }
   let pantryMatchedRequirementCount = 0
+  let useSoon = 0
   for (const route of routes) {
     const recipe = recipeById.get(route.recipeId)!
-    pantryMatchedRequirementCount += recipe.requirements.filter((requirement) => request.pantry.some((availability) => availability.canonicalIngredientId === requirement.canonicalIngredientId && availability.variantId === requirement.variantId && availability.confidence !== 'missing')).length
+    const reuse = pantryReuse(request, route, recipe)
+    pantryMatchedRequirementCount += reuse.matches
+    useSoon += reuse.useSoon
   }
   const coveredRequirements = new Set(routes.flatMap(({ allocations }) => allocations.map(({ mealRequirementId }) => mealRequirementId))).size
   const activeCookingMinutes = routes.reduce((sum, route) => sum + route.activeMinutes, 0)
@@ -336,8 +340,37 @@ function planScore(request: PlanningRequest, routes: RealizedRoute[], recent: Se
   // A batch receives one recency penalty, even when it intentionally feeds multiple meals.
   const householdScore = routes.reduce((sum, route) => sum + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0), 0)
   const prepAdvantage = request.practicalPrep ? routes.reduce((sum, route) => sum + (route.cookingWindowId === 'cooking-window-sunday-prep' ? 500 * route.allocations.length : route.pattern === 'dedicated-prep' ? -500 : 0) + (route.pattern === 'prior-meal-leftovers' ? 600 : 0), 0) : 0
-  const total = coveredRequirements * 100_000 + distinctDinners * 10_000 + preferredMealCount * 2_000 + likedMealCount * 2_000 - dislikedMealCount * 50_000 - dinnerRepeatCount * 1_000 - consecutiveDinnerRepeatCount * 4_000 - breakfastRepeatCount * 25 - activeCookingMinutes * 5 + pantryMatchedRequirementCount * 10 - plannedRemainder * 20 + householdScore + prepAdvantage - basketPenalty
+  const total = coveredRequirements * 100_000 + distinctDinners * 10_000 + preferredMealCount * 2_000 + likedMealCount * 2_000 - dislikedMealCount * 50_000 - dinnerRepeatCount * 1_000 - consecutiveDinnerRepeatCount * 4_000 - breakfastRepeatCount * 25 - activeCookingMinutes * 5 + pantryMatchedRequirementCount * 10 + useSoon * 400 - plannedRemainder * 20 + householdScore + prepAdvantage - basketPenalty
   return { total, coveredRequirements, distinctDinners, preferredMealCount, likedMealCount, dislikedMealCount, dinnerRepeatCount, consecutiveDinnerRepeatCount, breakfastRepeatCount, activeCookingMinutes, pantryMatchedRequirementCount, plannedRemainder }
+}
+
+const routePantryReuse = new WeakMap<RealizedRoute, { matches: number; useSoon: number }>()
+
+function pantryReuse(request: PlanningRequest, route: RealizedRoute, recipe: PlanningRequest['recipeSnapshot'][number]) {
+  if (!route.cookingStartsAt || !request.pantry.length) return { matches: 0, useSoon: 0 }
+  const cached = routePantryReuse.get(route)
+  if (cached) return cached
+  const date = localDateForInstant(route.cookingStartsAt, request.mealRequirements[0]?.timeZone ?? 'UTC')
+  let matches = 0
+  let useSoon = 0
+  for (const requirement of recipe.requirements) {
+    const selection = route.candidate?.ingredientSelections.find(({ requirementId }) => requirementId === requirement.requirementId)
+    if (selection?.selection === 'excluded-optional' || (requirement.optional && !selection)) continue
+    const alternative = requirement.alternatives.find(({ alternativeId }) => alternativeId === selection?.alternativeId)
+    const component = alternative ?? requirement
+    const required = alternative?.quantity ?? requirement.selectedPlanningQuantity
+    if (!required?.amount) continue
+    const compatible = request.pantry.filter((lot) => {
+      if (lot.canonicalIngredientId !== component.canonicalIngredientId || lot.variantId !== component.variantId
+        || lot.confidence !== 'confirmed-measured' || !lot.quantity?.amount || (lot.bestBy && lot.bestBy < date)) return false
+      try { return convertQuantity(lot.quantity, required.unit).amount > 0 } catch { return false }
+    })
+    if (compatible.length) matches += 1
+    if (compatible.some(({ bestBy }) => bestBy && bestBy <= request.horizon.end)) useSoon += 1
+  }
+  const result = { matches, useSoon }
+  routePantryReuse.set(route, result)
+  return result
 }
 
 function routeOrderingScore(request: PlanningRequest, route: RealizedRoute, state: SearchState, recent: Set<string>): number {
@@ -350,7 +383,9 @@ function routeOrderingScore(request: PlanningRequest, route: RealizedRoute, stat
   const acceptance = request.preferences.preferredRecipeIds.includes(route.recipeId) || (preference?.likedVotes && !preference.dislikedVotes) ? 2_000 : 0
   const batchReuse = route.pattern === 'prior-meal-leftovers' ? 20_000 : 0
   const inventoryReuse = route.pattern === 'prepared-inventory' ? 30_000 : 0
-  return route.allocations.length * 100_000 + variety + acceptance + batchReuse + inventoryReuse - dislike - route.activeMinutes * 5 - route.remainder * 20 + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0)
+  const recipe = request.pantry.length ? request.recipeSnapshot.find(({ identity }) => identity.recipeId === route.recipeId && identity.revisionId === route.recipeRevisionId) : undefined
+  const useSoon = recipe ? pantryReuse(request, route, recipe).useSoon : 0
+  return route.allocations.length * 100_000 + variety + acceptance + batchReuse + inventoryReuse + useSoon * 400 - dislike - route.activeMinutes * 5 - route.remainder * 20 + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0)
 }
 
 function requirementOrder(request: PlanningRequest) {
@@ -382,10 +417,12 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
   const required = requirementOrder(request)
   const recent = recentRecipeIds(request)
   const priceBasket = createBasketPricer(input.ingredients, request.prices ?? [])
+  const cookDates = new Map(cookedRoutes.flatMap(({ batch, cookingStartsAt }) => batch && cookingStartsAt ? [[batch.batchId, localDateForInstant(cookingStartsAt, request.mealRequirements[0]?.timeZone ?? 'UTC')]] : []))
   const demandFor = (routes: RealizedRoute[]) => buildBatchGroceryDemand({
     recipes: request.recipeSnapshot, ingredients: input.ingredients,
     batches: routes.flatMap(({ batch }) => batch ? [batch] : []),
     scope: 'outstanding', pantry: request.pantry, includeOptional: false,
+    batchDates: cookDates,
     ingredientSelections: routes.flatMap(({ batch, candidate }) => batch && candidate ? candidate.ingredientSelections.map((selection) => ({ batchId: batch.batchId, ...selection })) : []),
   })
   const basketPenalty = (routes: RealizedRoute[]) => {
@@ -447,8 +484,7 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
   const allocations = best.routes.flatMap(({ allocations: routeAllocations }) => routeAllocations)
   const allocationByRequirement = new Map(allocations.map((allocation) => [allocation.mealRequirementId, allocation]))
   const batches = best.routes.map(({ batch }) => batch).filter((batch): batch is Batch => batch !== null)
-  const ingredientSelections: BatchIngredientSelection[] = best.routes.flatMap((route) => route.batch && route.candidate ? route.candidate.ingredientSelections.map((selection) => ({ batchId: route.batch!.batchId, ...selection })) : [])
-  const groceryDemand = buildBatchGroceryDemand({ recipes: request.recipeSnapshot, ingredients: input.ingredients, batches, scope: 'outstanding', pantry: request.pantry, includeOptional: false, ingredientSelections })
+  const groceryDemand = demandFor(best.routes)
   const shoppingReadiness = { status: groceryDemand.lines.some(({ unresolved }) => unresolved) || groceryDemand.uncertainties.length ? 'review-needed' as const : 'ready' as const, unresolvedLineCount: groceryDemand.lines.filter(({ unresolved }) => unresolved).length, uncertaintyCount: groceryDemand.uncertainties.length, pricesAvailable: Boolean(request.prices?.length && groceryDemand.lines.length > priceBasket(groceryDemand).unpriced) }
   const rejectedAlternatives = enumerated.filter(({ feasibility }) => feasibility.status !== 'eligible').slice(0, 50).map((route) => ({
     routeId: route.routeId,
