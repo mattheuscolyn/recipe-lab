@@ -26,6 +26,9 @@ import { eatingPreferences, loadEatingHistory, loadHouseholdSettings, loadRecipe
 import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
 import { pinOtherMealChoices, preservedOtherMeals } from "../domain/savedWeekEdits";
 import { MealFeedback } from "./MealFeedback";
+import { HouseholdPrepReview } from "./HouseholdPrepReview";
+import { PrepChecklist } from "./PrepChecklist";
+import { applyHouseholdPrepReviews, loadPrepReviews } from "../domain/householdPrepReview";
 import type { PersonalDataV3 } from "../domain/personalDataV3";
 import {
   commitAcceptedWeekPlan,
@@ -93,6 +96,10 @@ export function GenerateWeekExperience({
   const [sundayPrep, setSundayPrep] = useState(settings.sundayPrep);
   const [officeLunches, setOfficeLunches] = useState(settings.officeLunches);
   const [cookLunchAtHome, setCookLunchAtHome] = useState(settings.cookLunchAtHome);
+  const [allowOfficeRice, setAllowOfficeRice] = useState(settings.allowOfficeRice);
+  const [allowOfficeAssembly, setAllowOfficeAssembly] = useState(settings.allowOfficeAssembly);
+  const [costPriority, setCostPriority] = useState(settings.costPriority);
+  const [prepReviews, setPrepReviews] = useState(loadPrepReviews);
   const [maxDinnerActiveMinutes, setMaxDinnerActiveMinutes] = useState(settings.maxDinnerActiveMinutes);
   const [lunchDays, setLunchDays] = useState(settings.lunchDays);
   const [dinnerDays, setDinnerDays] = useState(settings.dinnerDays);
@@ -104,9 +111,9 @@ export function GenerateWeekExperience({
     Record<string, { personA: HouseholdVote; personB: HouseholdVote }>
   >(settings.householdVotes);
   useEffect(() => {
-    try { saveHouseholdSettings({ includedMeals, portions, sundayPrep, officeLunches, cookLunchAtHome, maxDinnerActiveMinutes, lunchDays, dinnerDays, lookbackDays, avoidedRecipeIds, preferredRecipeIds, householdVotes }); }
+    try { saveHouseholdSettings({ includedMeals, portions, sundayPrep, officeLunches, cookLunchAtHome, allowOfficeRice, allowOfficeAssembly, costPriority, maxDinnerActiveMinutes, lunchDays, dinnerDays, lookbackDays, avoidedRecipeIds, preferredRecipeIds, householdVotes }); }
     catch { /* The planner remains usable in the current tab if browser storage is unavailable. */ }
-  }, [includedMeals, portions, sundayPrep, officeLunches, cookLunchAtHome, maxDinnerActiveMinutes, lunchDays, dinnerDays, lookbackDays, avoidedRecipeIds, preferredRecipeIds, householdVotes]);
+  }, [includedMeals, portions, sundayPrep, officeLunches, cookLunchAtHome, allowOfficeRice, allowOfficeAssembly, costPriority, maxDinnerActiveMinutes, lunchDays, dinnerDays, lookbackDays, avoidedRecipeIds, preferredRecipeIds, householdVotes]);
   const [draftFeedbackRevision, setDraftFeedbackRevision] = useState(0);
   const history = useMemo(() => ({ revision: feedbackRevision + draftFeedbackRevision, meals: loadEatingHistory(), feedback: loadRecipeFeedback() }), [feedbackRevision, draftFeedbackRevision]);
   const [result, setResult] = useState<Result | null>(null);
@@ -128,6 +135,7 @@ export function GenerateWeekExperience({
     () => activePersonalRecipes(personalLibrary),
     [personalLibrary],
   );
+  const reviewedPrep = useMemo(() => applyHouseholdPrepReviews(personalRecipes, prepReviews), [personalRecipes, prepReviews]);
   const ingredients = useMemo(
     () => personalIngredientCatalog(personalLibrary, canonicalIngredients),
     [personalLibrary],
@@ -164,11 +172,15 @@ export function GenerateWeekExperience({
     historyAsOf: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
     recentMeals: history.meals,
     ratings: eatingPreferences(history.meals, Object.fromEntries(Object.entries(householdPreferences ?? currentPersonalData?.preferences ?? {}).map(([id, preference]) => [id, preference.personalRating])), history.feedback.disliked),
-    notForLunch: history.feedback.notForLunch,
+    notForLunch: [...new Set([...history.feedback.notForLunch, ...reviewedPrep.excludedLunchIds])],
+    allowOfficeRice,
+    allowOfficeAssembly,
+    costPriority,
     prices: loadLocalPrices(ingredients),
     overrides: nextOverrides,
     pantry,
-    personalRecipes,
+    personalRecipes: reviewedPrep.recipes,
+    personalAssessments: reviewedPrep.assessments,
   });
   const generate = (
     nextOverrides = overrides,
@@ -186,11 +198,11 @@ export function GenerateWeekExperience({
           ingredients,
           options: {
             maxSearchNodes: 12_000,
-            maxOptionsPerRequirement: 8,
-            maxCompleteSolutions: 6,
-            maxRoutes: 900,
+            maxOptionsPerRequirement: 10,
+            maxCompleteSolutions: 8,
+            maxRoutes: 1200,
             maxPrepWindowsPerRoute: 1,
-            maxStoredMealsPerBatch: 3,
+            maxStoredMealsPerBatch: 4,
           },
         });
         if (targetedMealId && result && (!preservedOtherMeals(result.draft, draft, targetedMealId) || (nextOverrides[targetedMealId.replace(/^meal-requirement-/, "")]?.skipped !== true && !draft.meals.some((meal) => meal.mealRequirementId === targetedMealId && meal.status === "planned")))) {
@@ -365,7 +377,8 @@ export function GenerateWeekExperience({
         </span>
       </div>
       {mode === "real" ? (
-        <><BulkRecipeReview library={personalLibrary} onSaved={(next) => { setPersonalLibrary(next); setResult(null); setAcceptanceReview(null); }} />
+        <><HouseholdPrepReview recipes={personalRecipes} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
+        <BulkRecipeReview library={personalLibrary} onSaved={(next) => { setPersonalLibrary(next); setResult(null); setAcceptanceReview(null); }} />
         <PersonalRecipeForm
           library={personalLibrary}
           recoveryError={personalLoad.error}
@@ -377,6 +390,7 @@ export function GenerateWeekExperience({
           }}
         /></>
       ) : null}
+      {mode === "real" && includedMeals.lunch && officeLunches && !reviewedPrep.assessments.length ? <p role="status">Office lunches need reviewed packed service and storage. Open the prep review above to make recipes available.</p> : null}
 
       <div className="generate-config">
         <div className="config-week">
@@ -463,6 +477,11 @@ export function GenerateWeekExperience({
             <span>Office-safe lunches</span>
           </label>
           {!officeLunches ? <label><input type="checkbox" checked={cookLunchAtHome} onChange={(event) => setCookLunchAtHome(event.target.checked)}/><span>Cook fresh lunches at home</span></label> : null}
+          {officeLunches ? <>
+            <label><input type="checkbox" checked={allowOfficeRice} onChange={(event) => setAllowOfficeRice(event.target.checked)}/> Allow reviewed rice lunches</label>
+            <label><input type="checkbox" checked={allowOfficeAssembly} onChange={(event) => setAllowOfficeAssembly(event.target.checked)}/> Allow assembly at the office</label>
+          </> : null}
+          <label>Grocery cost priority <select value={costPriority} onChange={(event) => setCostPriority(event.target.value as typeof costPriority)}><option value="low">Taste and convenience first</option><option value="balanced">Balanced</option><option value="high">Save more</option></select></label>
           <label>
             <span>Dinner hands-on limit</span>
             <select
@@ -597,8 +616,9 @@ export function GenerateWeekExperience({
           </button>
         </div>
       ) : null}
-      {draft ? (
+      {draft && visibleResult ? (
         <>
+          {draft.cookEvents.length && !(acceptedPlan?.current.draft.proposalId === draft.proposalId && acceptedPlan.current.draft.selectedRoutes.length === draft.selectedRoutes.length && draft.selectedRoutes.every((route, index) => route.routeId === acceptedPlan.current.draft.selectedRoutes[index].routeId && route.recipeRevisionId === acceptedPlan.current.draft.selectedRoutes[index].recipeRevisionId)) ? <PrepChecklist request={visibleResult.request} draft={draft}/> : null}
           <div
             className={`draft-summary ${draft.status}`}
             aria-label="Generated draft summary"

@@ -203,3 +203,10 @@
 .generate-week .generate-config { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .generate-week .generate-config > details { grid-column: 1 / -1; }
 @media (max-width: 720px) { .generate-week .generate-config { grid-template-columns: minmax(0, 1fr); } }
+.prep-review-form { display: grid; gap: .65rem; max-width: 47rem; }
+.prep-review-form label { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.prep-review-form textarea { width: 100%; min-height: 4rem; }
+.prep-checklist { background: var(--cream); border: 1px solid var(--line); margin-block: 1rem; padding: 1rem; }
+.prep-checklist details { padding: .65rem 0; border-top: 1px solid var(--line); }
+.prep-checklist summary { cursor: pointer; font-weight: 700; }
+.prep-task { display: flex; gap: .45rem; align-items: center; min-height: 44px; }

@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { libraryIngredients, libraryRecipes } from '../data/recipeLibrary'
+import { buildPersonalRecipeRevision, importedRecipeToPersonalInput } from './personalRecipesV3'
+import { applyHouseholdPrepReviews, prepReviewSchema, type PrepReview } from './householdPrepReview'
+import { buildGenerateWeekPreviewRequest, type GenerateWeekPreviewConfiguration } from './generateWeekPreview'
+import { generateWeekDraft } from './weekGeneratorV3'
+import { createBasketPricer } from './basketPricing'
+
+const now = '2026-11-29T18:00:00.000Z'
+const titles = ['Three Sisters soup (corn, bean and squash)', 'Chickpea and vegetable curry', 'Whitefish tacos', 'Turkey stir-fry', 'Chicken Tikka', '20-Minute Beef Stroganoff', 'Adult Macaroni and Cheese', 'Za’atar chicken sheet pan dinner']
+const base = titles.map((title) => buildPersonalRecipeRevision(importedRecipeToPersonalInput(libraryRecipes.find((recipe) => recipe.title === title)!, now), libraryIngredients))
+// These household reviews are explicitly test-only. Their ingredient facts come from the public library.
+const review = (index: number, partial: Partial<PrepReview> = {}): PrepReview => ({
+  recipeId: base[index].identity.recipeId, revisionId: base[index].identity.revisionId, reviewedAt: now,
+  prep: true, quality: 'good', fridgeHours: 96, freezer: false, rice: false, lowOdor: true,
+  lunch: true, assembly: 'none', reheat: 'suitable', activeMinutes: 3, elapsedMinutes: 8,
+  instructions: 'Test household assessment: portion promptly and keep cold before reheating.', ...partial,
+})
+const options = { maxSearchNodes: 18_000, maxOptionsPerRequirement: 10, maxCompleteSolutions: 8, maxRoutes: 1_200, maxPrepWindowsPerRoute: 1, maxStoredMealsPerBatch: 4 }
+const priceIngredient = libraryIngredients.find(({ id }) => id === 'ingredient-olive-oil')!
+const oliveOil = { ingredientId: priceIngredient.id, variantId: priceIngredient.variants[0].id, amount: 500, unit: 'ml' as const, dollars: 9, perishable: false }
+const config: GenerateWeekPreviewConfiguration = {
+  weekStart: '2026-11-30', timeZone: 'America/Los_Angeles', mode: 'real',
+  includedMeals: { breakfast: false, lunch: true, dinner: true }, lunchDays: [0, 1, 2, 3, 4],
+  portions: { breakfast: 2, lunch: 2, dinner: 2 }, sundayPrep: true, maxDinnerActiveMinutes: 45,
+  officeLunches: true, avoidedRecipeIds: [], preferredRecipeIds: [], costPriority: 'balanced',
+  ratings: { [base[4].identity.recipeId]: 1, [base[5].identity.recipeId]: 5 },
+  recentMeals: [{ recipeId: base[6].identity.recipeId, servedAt: now }],
+  prices: [oliveOil],
+  pantry: [{ availabilityId: 'availability-test-olive-oil', canonicalIngredientId: oliveOil.ingredientId, variantId: oliveOil.variantId, confidence: 'confirmed-measured', quantity: { amount: 50, unit: 'ml' } }],
+  overrides: Object.fromEntries(Array.from({ length: 7 }, (_, index) => [
+    index === 0 ? '2026-11-30-dinner' : `2026-12-0${index}-dinner`,
+    { avoidRecipeIds: [base[0].identity.recipeId, ...(index === 3 ? [] : [base[1].identity.recipeId])], ...(index === 3 ? { lockedRecipeId: base[1].identity.recipeId } : {}) },
+  ])),
+}
+
+describe('household prep and office lunches', () => {
+  it('ties a private review to the exact ingredient revision and enforces storage ceilings', () => {
+    const first = applyHouseholdPrepReviews(base, [review(0)])
+    expect(first.recipes[0].identity.revisionId).not.toBe(base[0].identity.revisionId)
+    expect(first.assessments[0]).toMatchObject({ recipeRevisionId: first.recipes[0].identity.revisionId })
+    expect(base[0].suitability.storageModes).toEqual([])
+    expect(applyHouseholdPrepReviews(base, [review(0, { revisionId: 'revision-stale' })]).assessments).toEqual([])
+    expect(prepReviewSchema.safeParse(review(0, { fridgeHours: 120 })).success).toBe(false)
+    expect(prepReviewSchema.safeParse(review(0, { rice: true, fridgeHours: 48 })).success).toBe(false)
+    expect(prepReviewSchema.safeParse(review(0, { freezer: true, reheat: 'not-needed' })).success).toBe(false)
+    const riceSoup = buildPersonalRecipeRevision(importedRecipeToPersonalInput(libraryRecipes.find(({ title }) => title === 'Bean and Green Chili Soup')!, now), libraryIngredients)
+    expect(applyHouseholdPrepReviews([riceSoup], [review(0, { recipeId: riceSoup.identity.recipeId, revisionId: riceSoup.identity.revisionId })]).assessments).toEqual([])
+  })
+
+  it('generates seven dinners and five packed lunches with Sunday cook, mixed storage, and dinner leftovers', () => {
+    const overlay = applyHouseholdPrepReviews(base, [review(0, { fridgeHours: 72, freezer: true }), review(1, { prep: false, fridgeHours: 24 })])
+    const request = buildGenerateWeekPreviewRequest({ ...config, personalRecipes: overlay.recipes, personalAssessments: overlay.assessments })
+    const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options })
+    expect(draft).toMatchObject({ status: 'complete', unmetRequirements: [] })
+    const lunches = draft.meals.filter(({ meal, status }) => meal === 'lunch' && status === 'planned')
+    expect(lunches).toHaveLength(5)
+    expect(lunches.every((meal) => meal.requestedPortions === 2 && meal.service !== 'fresh')).toBe(true)
+    expect(draft.score.distinctDinners).toBeGreaterThanOrEqual(4)
+    expect(draft.selectedRoutes.some(({ cookingWindowId, pattern }) => pattern === 'dedicated-prep' && cookingWindowId === 'cooking-window-sunday-prep')).toBe(true)
+    expect(draft.selectedRoutes.some(({ pattern }) => pattern === 'prior-meal-leftovers')).toBe(true)
+    expect(lunches.some(({ service }) => service === 'frozen-leftover')).toBe(true)
+    expect(lunches.some(({ service }) => service === 'refrigerated-leftover')).toBe(true)
+    expect(new Set(draft.groceryDemand.lines.flatMap((line) => line.contributions.map(({ batchId }) => batchId))).size).toBe(draft.batches.length)
+    expect(draft.groceryDemand.lines.some((line) => line.pantry.applied > 0)).toBe(true)
+    expect(createBasketPricer(libraryIngredients, request.prices!)(draft.groceryDemand).unpriced).toBeGreaterThan(3)
+  }, 30_000)
+
+  it('leaves office lunches open without matching service evidence', () => {
+    const request = buildGenerateWeekPreviewRequest({ ...config, personalRecipes: base })
+    const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options: { ...options, maxSearchNodes: 200 } })
+    expect(draft.status).toBe('incomplete')
+    expect(draft.meals.filter(({ meal, status }) => meal === 'lunch' && status === 'planned')).toHaveLength(0)
+  })
+})

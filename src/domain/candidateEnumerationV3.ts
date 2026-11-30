@@ -1,5 +1,5 @@
 import type { CandidateFeasibility, GeneratorCandidate, PlanningRequest } from './generatorV3'
-import { createCandidateFeasibilityEvaluator, generatorCandidateSchema } from './generatorV3'
+import { cookingEffortScale, createCandidateFeasibilityEvaluator, generatorCandidateSchema } from './generatorV3'
 import type { RecipeV3 } from './recipeV3'
 
 export type CandidateRoutePattern = 'fresh' | 'dedicated-prep' | 'prior-meal-leftovers'
@@ -73,8 +73,8 @@ function candidate(recipe: RecipeV3, input: Omit<GeneratorCandidate, 'recipeId' 
   })
 }
 
-function freshStart(recipe: RecipeV3, intendedAt: string): string {
-  const minutes = reviewedMinutes(recipe) ?? 60
+function freshStart(request: PlanningRequest, recipe: RecipeV3, intendedAt: string, multiplier: number): string {
+  const minutes = Math.ceil((reviewedMinutes(recipe) ?? 60) * cookingEffortScale(request, recipe, multiplier))
   return new Date(Date.parse(intendedAt) - minutes * 60_000).toISOString()
 }
 
@@ -84,13 +84,14 @@ function prepStarts(request: PlanningRequest, recipe: RecipeV3, before: string, 
   const starts: string[] = []
   const windows = request.cookingWindows
     .filter(({ start, end }) => Date.parse(start) + duration <= Math.min(Date.parse(end), Date.parse(before)))
-    .sort((left, right) => Date.parse(right.end) - Date.parse(left.end))
+    .sort((left, right) => (request.practicalPrep ? Number(right.cookingWindowId === 'cooking-window-sunday-prep') - Number(left.cookingWindowId === 'cooking-window-sunday-prep') : 0) || Date.parse(right.end) - Date.parse(left.end))
     .slice(0, options.maxPrepWindowsPerRoute)
   for (const window of windows) {
     const latest = Math.min(Date.parse(window.end), Date.parse(before)) - duration
     const first = Date.parse(window.start)
     if (latest < first) continue
     starts.push(new Date(first).toISOString())
+    if (request.practicalPrep && window.cookingWindowId === 'cooking-window-sunday-prep' && latest - first >= 90 * 60_000) starts.push(new Date(first + (latest - first) / 2).toISOString())
     if (latest > first) starts.push(new Date(latest).toISOString())
   }
   return [...new Set(starts)].sort()
@@ -123,15 +124,17 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
   // Spend the fresh route budget across dates so a large catalog cannot starve the end of the week.
   const freshPools = requirements.flatMap((requirement) => {
     if (!requirement.intendedAt) return []
+    if (request.practicalPrep && requirement.meal === 'lunch' && !requirement.constraints.allowLunchCooking) return []
     const lock = request.lockedChoices.find(({ mealRequirementId }) => mealRequirementId === requirement.mealRequirementId)
     const recipes = request.recipeSnapshot.filter((item) => matchingRole(item, requirement.meal, false))
     if (lock) recipes.sort((left, right) => Number(right.identity.recipeId === lock.recipeId) - Number(left.identity.recipeId === lock.recipeId))
     return [{ requirement, intendedAt: requirement.intendedAt, recipes }]
   })
   const poolDepth = Math.max(0, ...freshPools.map(({ recipes }) => recipes.length))
-  for (let index = 0; index < poolDepth && routes.length < options.maxRoutes; index += 1) {
+  const freshLimit = request.practicalPrep && request.serviceAssessments.length ? Math.floor(options.maxRoutes * 0.60) : options.maxRoutes
+  for (let index = 0; index < poolDepth && routes.length < freshLimit; index += 1) {
     for (const { requirement, intendedAt, recipes } of freshPools) {
-      if (routes.length >= options.maxRoutes) break
+      if (routes.length >= freshLimit) break
       const recipe = recipes[index]
       if (!recipe) continue
       const allocations = [{ mealRequirementId: requirement.mealRequirementId, mealPortions: requirement.requestedPortions, service: 'fresh' as const }]
@@ -140,7 +143,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
         const value = candidate(recipe, {
           candidateId: `candidate-${suffix}`,
           strategy: 'meal-time-cook',
-          cookingStartsAt: freshStart(recipe, intendedAt),
+          cookingStartsAt: freshStart(request, recipe, intendedAt, multiplier),
           storageStartsAt: null,
           batchMultiplier: multiplier,
           allocations,
@@ -153,20 +156,27 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
     }
   }
 
-  for (const meal of ['breakfast', 'lunch'] as const) {
-    if (routes.length >= options.maxRoutes) break
+  const dedicatedLimit = request.practicalPrep ? Math.floor(options.maxRoutes * 0.83) : options.maxRoutes
+  dedicated: for (const meal of ['breakfast', 'lunch'] as const) {
+    if (routes.length >= dedicatedLimit) break
     const mealRequirements = requirements.filter((requirement) => requirement.meal === meal && requirement.intendedAt).sort((left, right) => left.intendedAt!.localeCompare(right.intendedAt!))
-    for (const recipe of request.recipeSnapshot.filter((item) => matchingRole(item, meal, true))) {
+    for (const recipe of request.recipeSnapshot.filter((item) => matchingRole(item, meal, true) && (!request.practicalPrep || item.suitability.prepareAhead.value === 'yes'))) {
       for (const group of storedGroups(mealRequirements, options.maxStoredMealsPerBatch)) {
         const firstService = group[0].intendedAt!
         const service = 'refrigerated-leftover' as const
-        const assessment = assessmentFor(request, recipe, service)
         for (const cookingStartsAt of prepStarts(request, recipe, firstService, options)) {
           // The contract does not yet identify the exact refrigeration-entry step.
           // Use the earliest possible time so passive resting can never shorten storage.
           const storageStartsAt = cookingStartsAt
-          const allocations = group.map((requirement) => ({ mealRequirementId: requirement.mealRequirementId, mealPortions: requirement.requestedPortions, service }))
+          const chilled = recipe.suitability.storageModes.find(({ mode }) => mode === 'refrigerated')?.maxDurationHours
+          const freeze = request.practicalPrep ? assessmentFor(request, recipe, 'frozen-leftover') : null
+          const allocations = group.map((requirement) => ({
+            mealRequirementId: requirement.mealRequirementId, mealPortions: requirement.requestedPortions,
+            service: freeze && (chilled == null || Date.parse(requirement.intendedAt!) - Date.parse(storageStartsAt) > chilled * 3_600_000) ? 'frozen-leftover' as const : service,
+          }))
+          const assessment = allocations.some((meal) => meal.service === 'frozen-leftover') ? freeze : assessmentFor(request, recipe, service)
           for (const multiplier of viableMultipliers(recipe, allocations)) {
+            if (routes.length >= dedicatedLimit) break dedicated
             const suffix = sanitize(`${group.map(({ mealRequirementId }) => mealRequirementId).join('-')}-${recipe.identity.slug}-prep-${cookingStartsAt}-x-${multiplier}`)
             const value = candidate(recipe, {
               candidateId: `candidate-${suffix}`,
@@ -191,7 +201,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
   for (const dinner of dinners) {
     if (routes.length >= options.maxRoutes) break
     const laterLunches = lunches.filter((lunch) => lunch.intendedAt! > dinner.intendedAt!).slice(0, options.maxStoredMealsPerBatch)
-    for (const recipe of request.recipeSnapshot.filter(({ mealRoles }) => mealRoles.primary.includes('dinner'))) {
+    for (const recipe of request.recipeSnapshot.filter((item) => item.mealRoles.primary.includes('dinner') && (!request.practicalPrep || ['good', 'acceptable'].includes(item.suitability.leftoverQuality.value ?? '')))) {
       const assessment = assessmentFor(request, recipe, 'refrigerated-leftover')
       for (const group of storedGroups(laterLunches, Math.min(2, options.maxStoredMealsPerBatch)).filter((items) => items[0] === laterLunches[0])) {
         const allocations: GeneratorCandidate['allocations'] = [
@@ -203,7 +213,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
           const value = candidate(recipe, {
             candidateId: `candidate-${suffix}`,
             strategy: 'prior-meal-batch',
-            cookingStartsAt: freshStart(recipe, dinner.intendedAt!),
+            cookingStartsAt: freshStart(request, recipe, dinner.intendedAt!, multiplier),
             storageStartsAt: null,
             batchMultiplier: multiplier,
             allocations,

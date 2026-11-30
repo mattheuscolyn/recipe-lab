@@ -31,7 +31,7 @@ export function preservedOtherMeals(previous: WeekDraft, updated: WeekDraft, tar
   })
 }
 
-export function requestSavedWeekEdit(plan: AcceptedWeekPlan, edit: SavedWeekEdit, pantry: PantryAvailability[], recipes: RecipeV3[]) {
+export function requestSavedWeekEdit(plan: AcceptedWeekPlan, edit: SavedWeekEdit, pantry: PantryAvailability[], recipes: RecipeV3[], assessments: PlanningRequest['serviceAssessments'] = []) {
   const request = structuredClone(plan.request)
   const target = request.mealRequirements.find(({ date, meal }) => date === edit.date && meal === edit.meal)
   if (!target) throw new Error('This meal is outside the saved plan.')
@@ -44,7 +44,9 @@ export function requestSavedWeekEdit(plan: AcceptedWeekPlan, edit: SavedWeekEdit
   const temporarilyLocked = edit.action === 'portions' && Boolean(meal?.recipeId)
   const shouldLock = !locked && (edit.action === 'lock' || temporarilyLocked)
   const snapshotIds = new Set(request.recipeSnapshot.map(({ identity }) => identity.recipeId))
-  request.recipeSnapshot.push(...recipes.filter(({ identity }) => !snapshotIds.has(identity.recipeId)))
+  const added = recipes.filter(({ identity }) => !snapshotIds.has(identity.recipeId))
+  request.recipeSnapshot.push(...added)
+  request.serviceAssessments.push(...assessments.filter(({ recipeId, recipeRevisionId }) => added.some(({ identity }) => identity.recipeId === recipeId && identity.revisionId === recipeRevisionId)))
   request.pantry = pantry
   request.lockedChoices = request.lockedChoices.filter(({ mealRequirementId }) => mealRequirementId !== id)
   if (shouldLock && meal?.recipeId && meal.recipeRevisionId) {
