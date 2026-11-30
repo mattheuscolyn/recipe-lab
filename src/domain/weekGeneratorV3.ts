@@ -57,7 +57,7 @@ export const weekDraftSchema = z.object({
   batches: z.array(batchSchema),
   allocations: z.array(mealAllocationSchema),
   groceryDemand: groceryDemandSchema,
-  shoppingReadiness: z.object({ status: z.enum(['ready', 'review-needed']), unresolvedLineCount: z.number().int().nonnegative(), uncertaintyCount: z.number().int().nonnegative(), pricesAvailable: z.literal(false) }),
+  shoppingReadiness: z.object({ status: z.enum(['ready', 'review-needed']), unresolvedLineCount: z.number().int().nonnegative(), uncertaintyCount: z.number().int().nonnegative(), pricesAvailable: z.boolean() }),
   explanations: z.array(z.object({ code: z.string(), message: z.string(), entityIds: z.array(z.string()) })),
   rejectedAlternatives: z.array(z.object({ routeId: id('route'), recipeId: z.string().uuid(), recipeRevisionId: id('revision'), mealRequirementIds: z.array(id('meal-requirement')), status: z.enum(['rejected', 'review-needed']), reasons: z.array(rejectedReasonSchema) })),
   unselectedEligibleAlternatives: z.array(z.object({ routeId: id('route'), recipeId: z.string().uuid(), recipeRevisionId: id('revision'), mealRequirementIds: z.array(id('meal-requirement')), reason: z.enum(['slot-already-covered', 'cooking-conflict', 'lower-score']) })),
@@ -446,7 +446,7 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
   const batches = best.routes.map(({ batch }) => batch).filter((batch): batch is Batch => batch !== null)
   const ingredientSelections: BatchIngredientSelection[] = best.routes.flatMap((route) => route.batch && route.candidate ? route.candidate.ingredientSelections.map((selection) => ({ batchId: route.batch!.batchId, ...selection })) : [])
   const groceryDemand = buildBatchGroceryDemand({ recipes: request.recipeSnapshot, ingredients: input.ingredients, batches, scope: 'outstanding', pantry: request.pantry, includeOptional: false, ingredientSelections })
-  const shoppingReadiness = { status: groceryDemand.lines.some(({ unresolved }) => unresolved) || groceryDemand.uncertainties.length ? 'review-needed' as const : 'ready' as const, unresolvedLineCount: groceryDemand.lines.filter(({ unresolved }) => unresolved).length, uncertaintyCount: groceryDemand.uncertainties.length, pricesAvailable: false as const }
+  const shoppingReadiness = { status: groceryDemand.lines.some(({ unresolved }) => unresolved) || groceryDemand.uncertainties.length ? 'review-needed' as const : 'ready' as const, unresolvedLineCount: groceryDemand.lines.filter(({ unresolved }) => unresolved).length, uncertaintyCount: groceryDemand.uncertainties.length, pricesAvailable: Boolean(request.prices?.length && groceryDemand.lines.length > priceBasket(groceryDemand).unpriced) }
   const rejectedAlternatives = enumerated.filter(({ feasibility }) => feasibility.status !== 'eligible').slice(0, 50).map((route) => ({
     routeId: route.routeId,
     recipeId: route.candidate.recipeId,

@@ -654,7 +654,7 @@ export function GenerateWeekExperience({
             <span>
               {shoppingReady
                 ? "Shopping quantities are consolidated and resolved."
-                : `${unresolvedLines} unresolved line${unresolvedLines === 1 ? "" : "s"} and ${draft.groceryDemand.uncertainties.length} shopping uncertaint${draft.groceryDemand.uncertainties.length === 1 ? "y" : "ies"} remain. Prices are not available in this v3 preview.`}
+                : `${unresolvedLines} unresolved line${unresolvedLines === 1 ? "" : "s"} and ${draft.groceryDemand.uncertainties.length} shopping uncertaint${draft.groceryDemand.uncertainties.length === 1 ? "y" : "ies"} remain. Review unresolved items before shopping.`}
             </span>
           </div>
           <section
