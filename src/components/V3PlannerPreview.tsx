@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { canonicalIngredients } from "../data/pilotCatalog";
 import { activePersonalRecipes, inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
 import { requestSavedWeekEdit, type SavedWeekEdit } from "../domain/savedWeekEdits";
@@ -66,6 +66,10 @@ export function V3PlannerPreview({
   const [editingWeek, setEditingWeek] = useState(false);
   const [weekEditMessage, setWeekEditMessage] = useState("");
   const [weekEdit, setWeekEdit] = useState<{ candidate: AcceptedWeekPlan; fingerprint: string; otherMealsChanged: number } | null>(null);
+  const editReviewRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (weekEdit) editReviewRef.current?.focus();
+  }, [weekEdit]);
   const week = useMemo(() => weekDates(weekStart), [weekStart]);
   const weekEnd = week[6];
   const choices = new Map(
@@ -204,7 +208,7 @@ export function V3PlannerPreview({
             onEdit={(edit) => void editWeek(edit)}
             busy={editingWeek || Boolean(weekEdit)}
           />
-          <section className="grocery-toolbar">
+          <section className="grocery-toolbar" ref={editReviewRef} tabIndex={-1} aria-label="Saved week changes">
             {weekEditMessage ? <p role="status">{weekEditMessage}</p> : null}
             {weekEdit ? <>
               <p>{weekEdit.otherMealsChanged} other meals change · {weekEdit.candidate.draft.unmetRequirements.length} open meals · {weekEdit.candidate.draft.batches.length} cooking batches.</p>

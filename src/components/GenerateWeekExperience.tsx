@@ -1056,9 +1056,7 @@ export function GenerateWeekExperience({
           <span>Ready when you are</span>
           <h3>No draft has been generated.</h3>
           <p>
-            The interactive demo can produce a full week. Real-catalog mode
-            stays partial until authorized recipe revisions pass every readiness
-            gate.
+            Enable recipes above, choose the meals you want, then generate your week.
           </p>
         </div>
       )}
