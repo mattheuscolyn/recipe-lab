@@ -236,7 +236,7 @@ const recipeV3StructureSchema = z.object({
     reviewCount: z.number().int().nonnegative().nullable(),
     selectionRationale: text('Selection rationale', 500),
     rights: z.object({
-      factualMetadataUse: z.enum(['review-needed', 'approved', 'restricted']),
+      factualMetadataUse: z.enum(['review-needed', 'approved', 'restricted', 'private-household']),
       methodTextUse: z.enum(['independent-summary-only', 'licensed']),
       imageUse: z.enum(['none', 'licensed']),
       note: nullableText('Rights note', 500),

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalIngredients } from '../data/pilotCatalog'
-import { activePersonalRecipes, buildPersonalRecipeRevision, emptyPersonalRecipeLibrary, exportPersonalRecipeLibrary, importPersonalRecipeLibrary, inspectPersonalRecipeLibrary, loadPersonalRecipeLibrary, PERSONAL_RECIPE_IMPORT_PENDING_KEY, PERSONAL_RECIPE_STORAGE_KEY, previewPersonalRecipeImport, removePersonalRecipe, savePersonalRecipeRevision, type PersonalRecipeInput } from './personalRecipesV3'
+import { canonicalIngredients, pilotRecipes } from '../data/pilotCatalog'
+import { activePersonalRecipes, addPrivateIngredient, buildPersonalRecipeRevision, emptyPersonalRecipeLibrary, exportPersonalRecipeLibrary, importedRecipeToPersonalInput, importPersonalRecipeLibrary, inspectPersonalRecipeLibrary, loadPersonalRecipeLibrary, personalIngredientCatalog, PERSONAL_RECIPE_IMPORT_PENDING_KEY, PERSONAL_RECIPE_STORAGE_KEY, previewPersonalRecipeImport, removePersonalRecipe, savePersonalRecipeRevision, type PersonalRecipeInput } from './personalRecipesV3'
 import { buildGenerateWeekPreviewRequest } from './generateWeekPreview'
 import { generateWeekDraft } from './weekGeneratorV3'
+import { planCookingBatch } from './planningV3'
+import { buildBatchGroceryDemand } from './planningGroceryV3'
 
 const ingredient = canonicalIngredients[0]
 const input = (revision = 1): PersonalRecipeInput => ({
@@ -27,12 +29,46 @@ const input = (revision = 1): PersonalRecipeInput => ({
 })
 
 describe('private personal recipe library', () => {
+  it.each(pilotRecipes)('can prepare $title for explicit private review', (source) => {
+    const imported = importedRecipeToPersonalInput(source, '2026-11-24T12:00:00.000Z')
+    const recipe = buildPersonalRecipeRevision(imported, canonicalIngredients)
+    expect(recipe.identity.recipeId).toBe(source.id)
+    expect(recipe.source.canonicalUrl).toBe(source.source.url)
+    expect(recipe.review.readiness.recommendationReady).toBe(true)
+    expect(recipe.suitability.storageModes).toEqual([])
+  })
+  it('prefills an imported recipe for household review without inventing unresolved quantities or losing source text', () => {
+    const source = pilotRecipes.find(({ requirements }) => requirements.some(({ quantity }) => quantity === null))!
+    const imported = importedRecipeToPersonalInput(source, '2026-11-24T12:00:00.000Z')
+    expect(imported.personalRecipeId).toBe(source.id)
+    expect(imported.sourceUrl).toBe(source.source.url)
+    expect(imported.servings).toBe(source.yield.planningServings.default)
+    expect(imported.ingredients).toHaveLength(source.requirements.length)
+    expect(imported.ingredients.find(({ amount }) => amount === null)?.originalText).toBeTruthy()
+  })
+
+  it('stores private ingredients with stable identities and keeps incompatible units explicit', () => {
+    const created = addPrivateIngredient(window.localStorage, emptyPersonalRecipeLibrary(), { id: 'ingredient-private-asafoetida-1234', variantId: 'variant-private-asafoetida-1234', name: 'Asafoetida', unit: 'tsp' })
+    try {
+      const catalog = personalIngredientCatalog(created, canonicalIngredients)
+      expect(catalog.at(-1)).toMatchObject({ displayName: 'Asafoetida', baseUnit: 'tsp' })
+      const recipe = buildPersonalRecipeRevision({ ...input(), ingredients: [{ ingredientId: 'ingredient-private-asafoetida-1234', variantId: 'variant-private-asafoetida-1234', amount: null, unit: 'item', optional: false, originalText: 'Asafoetida, amount not specified' }] }, catalog)
+      expect(recipe.requirements[0]).toMatchObject({ selectedPlanningQuantity: null, nonQuantified: 'as-needed' })
+      const ingredient = { ...input().ingredients[0], ingredientId: 'ingredient-private-asafoetida-1234', variantId: 'variant-private-asafoetida-1234', unit: 'tsp' as const, amount: 3 }
+      const mixed = buildPersonalRecipeRevision({ ...input(), ingredients: [ingredient, { ...ingredient, unit: 'tbsp', amount: 1 }, { ...ingredient, unit: 'g', amount: 5 }] }, catalog)
+      const batch = planCookingBatch(mixed, { batchId: 'batch-private-spice', groceryDemandId: 'grocery-demand-private-spice', multiplier: 1 })
+      const demand = buildBatchGroceryDemand({ recipes: [mixed], ingredients: catalog, batches: [batch], scope: 'outstanding' })
+      expect(demand.lines).toHaveLength(1)
+      expect(demand.lines[0]).toMatchObject({ unit: 'tsp', knownSubtotal: 6, total: null, unresolved: true })
+    } finally { window.localStorage.removeItem(PERSONAL_RECIPE_STORAGE_KEY) }
+  })
+
   it('creates a recommendation-ready fresh-only v3 revision without inventing storage guidance', () => {
     const recipe = buildPersonalRecipeRevision(input(), canonicalIngredients)
     expect(recipe.review.readiness.recommendationReady).toBe(true)
     expect(recipe.review.readiness.cookingModeReady).toBe(false)
     expect(recipe.source.evidence[0]).toMatchObject({ kind: 'user-entered', sourceUrl: null })
-    expect(recipe.source.rights.factualMetadataUse).toBe('approved')
+    expect(recipe.source.rights.factualMetadataUse).toBe('private-household')
     expect(recipe.suitability).toMatchObject({ reviewState: 'unknown', storageModes: [] })
     expect(recipe.suitability.leftoverQuality.value).toBeNull()
   })
