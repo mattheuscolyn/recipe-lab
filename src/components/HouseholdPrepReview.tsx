@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FROZEN_GUIDANCE, RICE_GUIDANCE, STORAGE_GUIDANCE, loadPrepReviews, savePrepReviews, type PrepReview } from '../domain/householdPrepReview'
+import { FROZEN_GUIDANCE, RICE_GUIDANCE, STORAGE_GUIDANCE, loadPrepReviews, recipeContainsRice, savePrepReviews, type PrepReview } from '../domain/householdPrepReview'
 import type { RecipeV3 } from '../domain/recipeV3'
 
 export function HouseholdPrepReview({ recipes, onSaved }: { recipes: RecipeV3[]; onSaved: (reviews: PrepReview[]) => void }) {
@@ -33,7 +33,7 @@ export function HouseholdPrepReview({ recipes, onSaved }: { recipes: RecipeV3[];
         const records = recipes.filter(({ identity }) => selected.includes(identity.recipeId)).map(({ identity, requirements }) => ({
           recipeId: identity.recipeId, revisionId: identity.revisionId, reviewedAt,
           prep: data.has('prep'), lunch: data.has('lunch'), lowOdor: data.has('lowOdor'),
-          rice: data.has('rice') || /\brice\b/i.test(identity.title) || requirements.some(({ originalText }) => /\brice\b(?!\s+(?:vinegar|flour|wine|paper|noodles))/i.test(originalText)),
+          rice: data.has('rice') || recipeContainsRice({ identity, requirements }),
           freezer: data.has('freezer'),
           fridgeHours: Number(data.get('fridge')),
           quality: data.get('quality') as PrepReview['quality'],

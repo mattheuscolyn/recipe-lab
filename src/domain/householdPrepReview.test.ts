@@ -7,7 +7,7 @@ import { generateWeekDraft } from './weekGeneratorV3'
 import { createBasketPricer } from './basketPricing'
 
 const now = '2026-11-29T18:00:00.000Z'
-const titles = ['Bean and Green Chili Soup', 'Chickpea and vegetable curry', 'Whitefish tacos', 'Turkey stir-fry', 'Chicken Tikka', '20-Minute Beef Stroganoff', 'Adult Macaroni and Cheese', 'Za’atar chicken sheet pan dinner']
+const titles = ['Three Sisters soup (corn, bean and squash)', 'Chickpea and vegetable curry', 'Whitefish tacos', 'Turkey stir-fry', 'Chicken Tikka', '20-Minute Beef Stroganoff', 'Adult Macaroni and Cheese', 'Za’atar chicken sheet pan dinner']
 const base = titles.map((title) => buildPersonalRecipeRevision(importedRecipeToPersonalInput(libraryRecipes.find((recipe) => recipe.title === title)!, now), libraryIngredients))
 // These household reviews are explicitly test-only. Their ingredient facts come from the public library.
 const review = (index: number, partial: Partial<PrepReview> = {}): PrepReview => ({
@@ -44,6 +44,8 @@ describe('household prep and office lunches', () => {
     expect(prepReviewSchema.safeParse(review(0, { fridgeHours: 120 })).success).toBe(false)
     expect(prepReviewSchema.safeParse(review(0, { rice: true, fridgeHours: 48 })).success).toBe(false)
     expect(prepReviewSchema.safeParse(review(0, { freezer: true, reheat: 'not-needed' })).success).toBe(false)
+    const riceSoup = buildPersonalRecipeRevision(importedRecipeToPersonalInput(libraryRecipes.find(({ title }) => title === 'Bean and Green Chili Soup')!, now), libraryIngredients)
+    expect(applyHouseholdPrepReviews([riceSoup], [review(0, { recipeId: riceSoup.identity.recipeId, revisionId: riceSoup.identity.revisionId })]).assessments).toEqual([])
   })
 
   it('generates seven dinners and five packed lunches with Sunday cook, mixed storage, and dinner leftovers', () => {

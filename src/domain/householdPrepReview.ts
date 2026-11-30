@@ -22,6 +22,10 @@ export const prepReviewSchema = z.object({
   if (review.prep && review.quality === 'poor') ctx.addIssue({ code: 'custom', message: 'Make-ahead use needs acceptable or good leftover quality.' })
 })
 export type PrepReview = z.infer<typeof prepReviewSchema>
+export function recipeContainsRice(recipe: Pick<RecipeV3, 'identity' | 'requirements'>) {
+  const rice = /\b(?:rice\b(?!\s+(?:vinegar|flour|wine|paper|noodles))|basmati|risotto)\b/i
+  return rice.test(recipe.identity.title) || recipe.requirements.some(({ originalText }) => rice.test(originalText))
+}
 
 export function loadPrepReviews(): PrepReview[] {
   try { return prepReviewSchema.array().parse(JSON.parse(window.localStorage.getItem(key) ?? '[]')) } catch { return [] }
@@ -40,7 +44,9 @@ export function applyHouseholdPrepReviews(recipes: RecipeV3[], reviews: PrepRevi
   const reviewed = recipes.map((base) => {
     const record = reviews.find(({ recipeId, revisionId }) => recipeId === base.identity.recipeId && revisionId === base.identity.revisionId)
     if (!record) return base
-    const review = prepReviewSchema.parse(record)
+    const validated = prepReviewSchema.safeParse({ ...record, rice: record.rice || recipeContainsRice(base) })
+    if (!validated.success) return base
+    const review = validated.data
     if (!review.lunch) excludedLunchIds.push(review.recipeId)
     const recipe = structuredClone(base)
     const stamp = review.reviewedAt.replace(/\D/g, '')
