@@ -210,3 +210,20 @@
 .prep-checklist details { padding: .65rem 0; border-top: 1px solid var(--line); }
 .prep-checklist summary { cursor: pointer; font-weight: 700; }
 .prep-task { display: flex; gap: .45rem; align-items: center; min-height: 44px; }
+
+.weekly-cycle { margin: 1.25rem 0; padding: clamp(0.8rem, 2.5vw, 1.4rem); border: 1px solid #d8ddd2; border-radius: 1rem; }
+.weekly-cycle h2 { margin: 0 0 0.5rem; }
+.cycle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.8rem; }
+.cycle-grid article { min-width: 0; border: 1px solid #d8ddd2; border-radius: 0.75rem; padding: 0.85rem; }
+.cycle-grid article > strong { text-transform: capitalize; }
+.cycle-date, .cycle-fields label { display: grid; gap: 0.3rem; }
+.cycle-date { max-width: 20rem; }
+.cycle-fields { display: grid; gap: 0.65rem; margin-top: 0.65rem; }
+.cycle-fields input:not([type="checkbox"]), .cycle-fields select, .cycle-date select { min-width: 0; max-width: 100%; min-height: 2.6rem; padding: 0.25rem; font: inherit; }
+.cycle-fields label.check-label { display: flex; align-items: center; }
+.cycle-fields button, .cycle-grid button { min-height: 2.65rem; }
+
+.cycle-jump { display: inline-flex; align-items: center; padding: 0.55rem 0.85rem; border: 1px solid currentColor; border-radius: 0.6rem; }
+#daily-cooking { scroll-margin-top: 5rem; }
+.household-transfer { overflow-wrap: anywhere; }
+.household-transfer ul { margin: 0.5rem 0; padding-inline-start: 1.25rem; }

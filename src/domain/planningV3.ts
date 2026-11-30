@@ -11,13 +11,15 @@ function isSupportedTimeZone(timeZone: string): boolean {
   try { new Intl.DateTimeFormat('en-US', { timeZone }).format(0); return true } catch { return false }
 }
 
-function localDateForInstant(instant: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(instant))
+const localDateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+export function localDateForInstant(instant: string, timeZone: string): string {
+  let formatter = localDateFormatters.get(timeZone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    localDateFormatters.set(timeZone, formatter)
+  }
+  const parts = formatter.formatToParts(new Date(instant))
   const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value
   return `${value('year')}-${value('month')}-${value('day')}`
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { loadEatingHistory, loadRecipeFeedback, saveEatingHistory, toggleRecipeFeedback, type RecordedMeal } from '../domain/householdPlanning'
 
-export function MealFeedback({ mealId, recipeId, onChange }: { mealId: string; recipeId: string; onChange?: () => void }) {
+export function MealFeedback({ mealId, recipeId, onChange, planningOnly = false }: { mealId: string; recipeId: string; onChange?: () => void; planningOnly?: boolean }) {
   const id = `${mealId}:${recipeId}`
-  const [record, setRecord] = useState(() => loadEatingHistory().find((item) => item.id === id))
+  const [record, setRecord] = useState(() => planningOnly ? undefined : loadEatingHistory().find((item) => item.id === id))
   const [preferences, setPreferences] = useState(loadRecipeFeedback)
   const [time, setTime] = useState('')
   const [message, setMessage] = useState('')
@@ -21,12 +21,12 @@ export function MealFeedback({ mealId, recipeId, onChange }: { mealId: string; r
     catch { setMessage('Could not save preference.') }
   }
   return <details className="meal-feedback">
-    <summary>{record ? 'Meal recorded · edit feedback' : 'Meal feedback'}</summary>
+    <summary>{planningOnly ? 'Recipe preferences' : record ? 'Meal recorded · edit feedback' : 'Meal feedback'}</summary>
     <div className="generated-actions">
       <button type="button" aria-pressed={preferences.disliked.includes(recipeId)} onClick={() => preference('disliked')}>I dislike this recipe</button>
       <button type="button" aria-pressed={preferences.notForLunch.includes(recipeId)} onClick={() => preference('notForLunch')}>Not suitable for lunch</button>
     </div>
-    <label>{record ? 'Correct the recorded meal time' : 'Actual meal time (defaults to now)'}<input type="datetime-local" value={time} onChange={(event) => setTime(event.target.value)}/></label>
+    {!planningOnly ? <><label>{record ? 'Correct the recorded meal time' : 'Actual meal time (defaults to now)'}<input type="datetime-local" value={time} onChange={(event) => setTime(event.target.value)}/></label>
     <div className="generated-actions">
       <button type="button" onClick={() => recordMeal('eaten')}>I ate it</button>
       <button type="button" onClick={() => recordMeal('cooked')}>I cooked it</button>
@@ -38,6 +38,7 @@ export function MealFeedback({ mealId, recipeId, onChange }: { mealId: string; r
       }}>Undo meal record</button> : null}
     </div>
     {record ? <small>{new Date(record.servedAt).toLocaleString()} · {record.feedback}</small> : null}
+    </> : null}
     {message ? <small role="status">{message}</small> : null}
   </details>
 }

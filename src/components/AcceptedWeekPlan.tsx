@@ -1,3 +1,8 @@
+import { confirmGroceryPurchase, groceryPurchaseKey, outstandingShoppingDemand, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
+import type { PantryLot } from "../domain/personalData";
+import { loadLocalPrices } from "../domain/basketPricing";
+import { unitCodeSchema, type UnitCode } from "../domain/catalog";
+import { convertQuantity } from "../domain/units";
 import { useMemo, useState } from "react";
 import type { AcceptedWeekPlanEnvelope } from "../domain/weekDraftAcceptanceV3";
 import type { SavedWeekEdit } from "../domain/savedWeekEdits";
@@ -44,11 +49,13 @@ export function AcceptedWeekCalendar({
   onEdit,
   busy = false,
   onFeedback,
+  operations,
 }: {
   envelope: AcceptedWeekPlanEnvelope;
   onEdit?: (edit: SavedWeekEdit) => void;
   busy?: boolean;
   onFeedback?: () => void;
+  operations?: WeeklyOperations;
 }) {
   const plan = envelope.current;
   const recipes = useMemo(
@@ -119,6 +126,8 @@ export function AcceptedWeekCalendar({
                       mealRequirementId === item.mealRequirementId,
                   )
                 : null;
+              const allocation = plan.draft.allocations.find(({ allocationId }) => allocationId === item?.allocationId);
+              const logged = Boolean(operations && item && (operations.eaten[item.mealRequirementId] || (allocation?.source.kind === "planned-batch" && operations.cooked[allocation.source.batchId])));
               return (
                 <div
                   className={`generated-meal ${item?.status ?? "unmet"}`}
@@ -140,8 +149,9 @@ export function AcceptedWeekCalendar({
                         {item.requestedPortions} portion
                         {item.requestedPortions === 1 ? "" : "s"}
                       </small>
-                      {item.recipeId ? <MealFeedback mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={onFeedback}/> : null}
-                      {onEdit ? (
+                      {item.recipeId ? <MealFeedback mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={onFeedback} planningOnly={Boolean(operations)}/> : null}
+                      {logged ? <small>{operations?.eaten[item.mealRequirementId] ? "Eaten" : "Batch prepared"} · <a href="#daily-cooking">Daily cooking</a></small> : null}
+                      {onEdit && !logged ? (
                         <fieldset className="saved-meal-actions" disabled={busy} aria-label={`Edit ${friendly(date)} ${meal}`}>
                           <form onSubmit={(event) => {
                             event.preventDefault();
@@ -241,10 +251,14 @@ export function AcceptedWeekCalendar({
 }
 
 export function AcceptedWeekGrocery({
-  envelope,
+  envelope, operations, pantry, onUpdate,
 }: {
   envelope: AcceptedWeekPlanEnvelope;
+  operations?: WeeklyOperations;
+  pantry?: PantryLot[];
+  onUpdate?: UpdateWeeklyOperations;
 }) {
+  const [purchaseMessage, setPurchaseMessage] = useState("");
   const [checks, setChecks] = useState(readChecks);
   const toggle = (key: string, checked: boolean) => {
     const next = { ...checks, [key]: checked };
@@ -255,25 +269,57 @@ export function AcceptedWeekGrocery({
       /* keep the current session usable */
     }
   };
-  const demand = envelope.current.groceryProvenance.demand;
+  const [extraPurchase, setExtraPurchase] = useState<string | null>(null);
+  const [now] = useState(() => new Date().toISOString());
+  const demandSaved = envelope.current.groceryProvenance.demand;
   const planned = envelope.current.draft.meals.filter(({ status }) => status === "planned");
   const [ingredients] = useState(() => {
     const library = inspectPersonalRecipeLibrary(window.localStorage).library;
     return library ? personalIngredientCatalog(library, libraryIngredients) : libraryIngredients;
   });
+  let demand = demandSaved;
+  let currentDemandUnavailable = false;
+  if (operations && pantry) {
+    try { demand = outstandingShoppingDemand(envelope.current, operations, pantry, ingredients, now); }
+    catch { currentDemandUnavailable = true; }
+  }
+  const prices = loadLocalPrices(ingredients);
+  const displayedLines = [...demand.lines, ...demandSaved.lines.filter((line) =>
+    operations?.purchases[groceryPurchaseKey(envelope.current.request.horizon.start, line)]?.length &&
+    !demand.lines.some((item) => item.canonicalIngredientId === line.canonicalIngredientId && item.variantId === line.variantId),
+  ).map((line) => ({ ...line, total: 0, unresolved: false, knownSubtotal: 0, contributions: [], pantry: { ...line.pantry, applied: 0, knownToBuy: 0, toBuy: 0 } }))];
   return (
     <section className="accepted-grocery" aria-label="Saved plan grocery list">
+      {onUpdate ? <p>Check off items as you shop. Confirm purchases separately with the actual quantity to add them to Pantry.</p> : null}
+      <p role="status">{purchaseMessage}</p>
       <BasketEstimate demand={demand} ingredients={ingredients} meals={planned.length} portions={planned.reduce((sum, meal) => sum + meal.requestedPortions, 0)}/>
-      {demand.lines.map((line) => {
+      {currentDemandUnavailable ? <p role="alert">Current stock could not be matched to the saved recipes. The original shopping quantities are shown.</p> : null}
+      {!displayedLines.length ? <p>No outstanding grocery lines.</p> : null}
+      {displayedLines.map((line) => {
         const key = keyFor(
           envelope,
           line.canonicalIngredientId,
           line.variantId,
         );
         const checked = checks[key] ?? false;
+        const week = envelope.current.request.horizon.start;
+        const purchases = operations?.purchases[groceryPurchaseKey(week, line)] ?? [];
+        const ingredient = ingredients.find(({ id }) => id === line.canonicalIngredientId);
+        const price = prices.find(({ ingredientId, variantId }) => ingredientId === line.canonicalIngredientId && variantId === line.variantId);
+        const availableUnits = unitCodeSchema.options.filter((unit) => {
+          try { convertQuantity({ amount: 1, unit }, line.unit, ingredient); return true } catch { return false }
+        });
+        let suggested = line.unresolved ? undefined : line.pantry.knownToBuy || undefined;
+        if (price && ingredient && suggested) {
+          try {
+            const packageAmount = convertQuantity(price, line.unit, ingredient).amount;
+            suggested = Number((Math.ceil(suggested / packageAmount - 1e-9) * packageAmount).toFixed(6));
+          } catch { /* user enters the actual amount in the grocery unit */ }
+        }
         return (
           <article
             key={key}
+            tabIndex={-1}
             className={`${line.unresolved ? "unresolved" : ""} ${checked ? "checked" : ""}`}
           >
             <label className="grocery-check">
@@ -314,6 +360,31 @@ export function AcceptedWeekGrocery({
                 </strong>
               </div>
             </div>
+            {purchases.length ? <p>Purchase confirmed · {purchases.reduce((sum, receipt) => sum + receipt.amount, 0)} {line.unit} total. Correct remaining stock in Pantry.</p> : null}
+            {purchases.length && extraPurchase !== key && onUpdate && line.pantry.knownToBuy > 0 ? <button type="button" onClick={() => setExtraPurchase(key)}>Record another purchase</button> : null}
+            {onUpdate && pantry && !currentDemandUnavailable && ((!purchases.length && (line.unresolved || line.pantry.knownToBuy > 0)) || extraPurchase === key) ? <details open={extraPurchase === key ? true : undefined}>
+              <summary>Record purchase</summary>
+              <form className="cycle-fields" onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const row = event.currentTarget.closest("article");
+                try {
+                  onUpdate((current) => confirmGroceryPurchase(current, pantry, {
+                    week, line, amount: convertQuantity({ amount: Number(data.get("amount")), unit: data.get("unit") as UnitCode }, line.unit, ingredient).amount, bestBy: String(data.get("best-by") || "") || null,
+                    purchasedAt: new Date().toISOString(), expectedPurchases: purchases.length,
+                  }));
+                  setExtraPurchase(null);
+                  window.requestAnimationFrame(() => row?.focus({ preventScroll: true }));
+                  setPurchaseMessage(`${line.name} added to Pantry.`);
+                } catch (error) { setPurchaseMessage(error instanceof Error ? error.message : "Purchase could not be saved."); }
+              }}>
+                <label>Actual total purchased <input name="amount" type="number" step="any" min="0.000001" defaultValue={suggested} required/></label>
+                <label>Purchased unit <select name="unit" defaultValue={line.unit}>{availableUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
+                {price ? <small>Estimated package size {price.amount} {price.unit}. Edit the total if the package count or size differs, or if you bought a partial package.</small> : null}
+                <label>Best-by date (optional) <input name="best-by" type="date"/></label>
+                <button className="primary" type="submit">Confirm purchase</button>
+              </form>
+            </details> : null}
             <details>
               <summary>
                 {line.contributions.length} cooking batch contribution

@@ -1,3 +1,4 @@
+import type { WeeklyOperations } from '../domain/weeklyOperations';
 import { useEffect, useMemo, useState } from "react";
 import { libraryIngredients as canonicalIngredients, libraryRecipes } from "../data/recipeLibrary";
 import {
@@ -22,7 +23,7 @@ import {
 } from "../domain/personalRecipesV3";
 import { PersonalRecipeForm } from "./PersonalRecipeForm";
 import { BulkRecipeReview } from "./BulkRecipeReview";
-import { eatingPreferences, loadEatingHistory, loadHouseholdSettings, loadRecipeFeedback, saveHouseholdSettings } from "../domain/householdPlanning";
+import { combineMealVotes, eatingPreferences, loadEatingHistory, loadRecordedMealPreferences, loadHouseholdSettings, loadRecipeFeedback, saveHouseholdSettings } from "../domain/householdPlanning";
 import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
 import { pinOtherMealChoices, preservedOtherMeals } from "../domain/savedWeekEdits";
 import { MealFeedback } from "./MealFeedback";
@@ -76,6 +77,7 @@ export function GenerateWeekExperience({
   onAccepted,
   householdPreferences,
   feedbackRevision = 0,
+  actualMeals,
 }: {
   weekStart: string;
   timeZone: string;
@@ -86,6 +88,7 @@ export function GenerateWeekExperience({
   onAccepted?: (envelope: AcceptedWeekPlanEnvelope) => void;
   householdPreferences?: PersonalDataV3['preferences'];
   feedbackRevision?: number;
+  actualMeals?: WeeklyOperations["eaten"];
 }) {
   const [mode, setMode] = useState<GenerateWeekMode>("real");
   const [settings] = useState(loadHouseholdSettings);
@@ -115,7 +118,7 @@ export function GenerateWeekExperience({
     catch { /* The planner remains usable in the current tab if browser storage is unavailable. */ }
   }, [includedMeals, portions, sundayPrep, officeLunches, cookLunchAtHome, allowOfficeRice, allowOfficeAssembly, costPriority, maxDinnerActiveMinutes, lunchDays, dinnerDays, lookbackDays, avoidedRecipeIds, preferredRecipeIds, householdVotes]);
   const [draftFeedbackRevision, setDraftFeedbackRevision] = useState(0);
-  const history = useMemo(() => ({ revision: feedbackRevision + draftFeedbackRevision, meals: loadEatingHistory(), feedback: loadRecipeFeedback() }), [feedbackRevision, draftFeedbackRevision]);
+  const history = useMemo(() => ({ revision: feedbackRevision + draftFeedbackRevision, meals: loadEatingHistory(actualMeals), feedback: loadRecipeFeedback(), actual: loadRecordedMealPreferences(actualMeals) }), [feedbackRevision, draftFeedbackRevision, actualMeals]);
   const [result, setResult] = useState<Result | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,15 +167,22 @@ export function GenerateWeekExperience({
     officeLunches,
     cookLunchAtHome,
     avoidedRecipeIds,
-    preferredRecipeIds,
-    householdVotes,
+    preferredRecipeIds: [...new Set([...preferredRecipeIds, ...history.actual.makeAgain])],
+    householdVotes: combineMealVotes(householdVotes, history.actual),
     lunchDays,
     dinnerDays,
     recentLookbackDays: lookbackDays,
     historyAsOf: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
     recentMeals: history.meals,
-    ratings: eatingPreferences(history.meals, Object.fromEntries(Object.entries(householdPreferences ?? currentPersonalData?.preferences ?? {}).map(([id, preference]) => [id, preference.personalRating])), history.feedback.disliked),
-    notForLunch: [...new Set([...history.feedback.notForLunch, ...reviewedPrep.excludedLunchIds])],
+    ratings: {
+      ...eatingPreferences(history.meals, Object.fromEntries(Object.entries(householdPreferences ?? currentPersonalData?.preferences ?? {}).map(([id, preference]) => [id, preference.personalRating])), []),
+      ...Object.fromEntries(Object.entries(history.actual.byRecipe).flatMap(([id, opinions]) => {
+        const scores = Object.values(opinions);
+        return scores.length ? [[id, Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)]] : [];
+      })),
+      ...Object.fromEntries(history.feedback.disliked.map((id) => [id, 1])),
+    },
+    notForLunch: [...new Set([...history.feedback.notForLunch, ...history.actual.notForLunch, ...reviewedPrep.excludedLunchIds])],
     allowOfficeRice,
     allowOfficeAssembly,
     costPriority,

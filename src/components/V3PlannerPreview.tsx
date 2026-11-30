@@ -11,13 +11,17 @@ import type {
   PersonalDataV3MigrationPreview,
   LoadPersonalDataV3Result,
 } from "../domain/personalDataV3";
-import type { PantryAvailability } from "../domain/planningGroceryV3";
+import type { PantryLot } from "../domain/personalData";
+import { pantryAvailability, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
+import { localDateForInstant } from "../domain/planningV3";
+import { WeeklyCooking } from "./WeeklyCooking";
 import { GenerateWeekExperience } from "./GenerateWeekExperience";
 import {
   AcceptedWeekCalendar,
 } from "./AcceptedWeekPlan";
 import {
   loadAcceptedWeekPlan,
+  savedWeekFor,
   reviewWeekDraftAcceptance,
   commitAcceptedWeekPlan,
   rollbackAcceptedWeekPlanTransaction,
@@ -38,6 +42,9 @@ const friendlyDate = (
 export function V3PlannerPreview({
   preview,
   saved,
+  pantryLots,
+  operations,
+  onOperations,
   weekStart,
   recipes,
   onWeekChange,
@@ -49,6 +56,9 @@ export function V3PlannerPreview({
 }: {
   preview: PersonalDataV3MigrationPreview;
   saved: LoadPersonalDataV3Result;
+  pantryLots: PantryLot[];
+  operations: WeeklyOperations;
+  onOperations: UpdateWeeklyOperations;
   weekStart: string;
   recipes: ReadonlyMap<string, RecipeV2>;
   onWeekChange: (week: string) => void;
@@ -99,16 +109,10 @@ export function V3PlannerPreview({
     preview.data.mealRequirements[0]?.timeZone ??
     Intl.DateTimeFormat().resolvedOptions().timeZone ??
     "UTC";
-  const pantry: PantryAvailability[] = preview.data.pantry.map((lot) => ({
-    availabilityId: `availability-${lot.id
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")}`,
-    canonicalIngredientId: lot.canonicalIngredientId,
-    variantId: lot.variantId,
-    confidence: "confirmed-measured",
-    quantity: { amount: lot.quantity, unit: lot.unit },
-  }));
+  const pantry = pantryAvailability(pantryLots, localDateForInstant(new Date().toISOString(), timeZone));
+  const visiblePlan = savedWeekFor(acceptedPlan, weekStart);
+  const privateLibrary = inspectPersonalRecipeLibrary(window.localStorage).library;
+  const cookingIngredients = privateLibrary ? personalIngredientCatalog(privateLibrary, canonicalIngredients) : canonicalIngredients;
   const save = () => {
     const result = onCommit();
     setCommitMessage(
@@ -175,6 +179,7 @@ export function V3PlannerPreview({
             you like, and shop from one pantry-aware list.
           </p>
           <div className="v3-preview-actions">
+            {visiblePlan ? <a className="cycle-jump" href="#daily-cooking">Daily cooking</a> : null}
             <button type="button" onClick={onDownloadBackup}>
               Download personal-data backup
             </button>
@@ -186,7 +191,7 @@ export function V3PlannerPreview({
         <aside aria-label="Migration preview summary">
           <span>
             <strong>
-              {acceptedPlan?.current.draft.meals.filter(
+              {visiblePlan?.current.draft.meals.filter(
                 ({ status }) => status === "planned",
               ).length ?? 0}
             </strong>{" "}
@@ -194,27 +199,28 @@ export function V3PlannerPreview({
           </span>
           <span>
             <strong>
-              {acceptedPlan?.current.draft.cookEvents.length ?? 0}
+              {visiblePlan?.current.draft.cookEvents.length ?? 0}
             </strong>{" "}
             cook sessions
           </span>
           <span>
-            <strong>{acceptedPlan ? 1 : 0}</strong> saved week
+            <strong>{acceptedPlan ? 1 + Object.keys(acceptedPlan.weeks ?? {}).length : 0}</strong> saved weeks
           </span>
         </aside>
       </section>
 
-      {acceptedPlan &&
-      acceptedPlan.current.request.horizon.start === weekStart ? (
+      {visiblePlan ? (
         <>
           <AcceptedWeekCalendar
-            key={acceptedPlan.fingerprint}
-            envelope={acceptedPlan}
-            onEdit={(edit) => void editWeek(edit)}
+            key={visiblePlan.fingerprint}
+            envelope={visiblePlan}
+            onEdit={visiblePlan === acceptedPlan ? (edit) => void editWeek(edit) : undefined}
             onFeedback={() => setFeedbackRevision((revision) => revision + 1)}
             busy={editingWeek || Boolean(weekEdit)}
+            operations={operations}
           />
-          <PrepChecklist key={acceptedPlan.fingerprint} request={acceptedPlan.current.request} draft={acceptedPlan.current.draft}/>
+          <WeeklyCooking key={visiblePlan.current.request.horizon.start} plan={visiblePlan.current} operations={operations} pantry={pantryLots} ingredients={cookingIngredients} onUpdate={onOperations}/>
+          <PrepChecklist key={visiblePlan.fingerprint} request={visiblePlan.current.request} draft={visiblePlan.current.draft}/>
           <section className="grocery-toolbar" ref={editReviewRef} tabIndex={-1} aria-label="Saved week changes">
             {weekEditMessage ? <p role="status">{weekEditMessage}</p> : null}
             {weekEdit ? <>
@@ -223,7 +229,7 @@ export function V3PlannerPreview({
               <button type="button" onClick={() => { setWeekEdit(null); setWeekEditMessage("Edit discarded."); }}>Discard edit</button>
             </> : null}
             {onGrocery ? <button type="button" onClick={onGrocery}>Open Grocery</button> : null}
-            {acceptedPlan.previous && !weekEdit && !editingWeek ? <button type="button" onClick={() => {
+            {acceptedPlan?.previous && visiblePlan === acceptedPlan && !weekEdit && !editingWeek ? <button type="button" onClick={() => {
               const result = rollbackAcceptedWeekPlanTransaction(window.localStorage, acceptedPlan.fingerprint, new Date().toISOString());
               if (result.envelope) setAcceptedPlan(result.envelope);
               setWeekEditMessage(result.persisted ? "Previous saved week restored." : result.error ?? "Could not restore the previous week.");
@@ -244,6 +250,7 @@ export function V3PlannerPreview({
         onAccepted={setAcceptedPlan}
         householdPreferences={preview.data.preferences}
         feedbackRevision={feedbackRevision}
+        actualMeals={operations.eaten}
       />
 
       {saved.error ? (
