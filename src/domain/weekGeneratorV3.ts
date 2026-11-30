@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient } from './catalog'
 import { enumerateGeneratorCandidates, type CandidateEnumerationOptions, type EnumeratedCandidateRoute } from './candidateEnumerationV3'
-import { planningRequestSchema, rejectedReasonSchema, type PlanningRequest } from './generatorV3'
+import { cookingEffortScale, planningRequestSchema, rejectedReasonSchema, type PlanningRequest } from './generatorV3'
 import { buildBatchGroceryDemand, type BatchGroceryDemand, type BatchIngredientSelection } from './planningGroceryV3'
 import { createBasketPricer } from './basketPricing'
 import { allocateBatchToMeals, batchSchema, cookEventSchema, mealAllocationSchema, planCookingBatch, scheduleCookEvent, type Batch, type CookEvent, type MealAllocation } from './planningV3'
@@ -121,7 +121,7 @@ function realizeRoute(request: PlanningRequest, route: EnumeratedCandidateRoute)
       cookEvent,
       allocations: result.allocations,
       remainder: result.remainder.amount,
-      activeMinutes: typeof recipe.effort.activeMinutes.value === 'number' ? recipe.effort.activeMinutes.value : 0,
+      activeMinutes: Math.ceil((recipe.effort.activeMinutes.value ?? 0) * cookingEffortScale(request, recipe, route.candidate.batchMultiplier)),
       cookingWindowId: route.feasibility.timing.cookingWindowId,
       cookingStartsAt: route.candidate.cookingStartsAt,
       expectedReadyAt: route.feasibility.timing.expectedReadyAt,
@@ -335,7 +335,8 @@ function planScore(request: PlanningRequest, routes: RealizedRoute[], recent: Se
   const plannedRemainder = routes.reduce((sum, route) => sum + route.remainder, 0)
   // A batch receives one recency penalty, even when it intentionally feeds multiple meals.
   const householdScore = routes.reduce((sum, route) => sum + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0), 0)
-  const total = coveredRequirements * 100_000 + distinctDinners * 10_000 + preferredMealCount * 2_000 + likedMealCount * 2_000 - dislikedMealCount * 50_000 - dinnerRepeatCount * 1_000 - consecutiveDinnerRepeatCount * 4_000 - breakfastRepeatCount * 25 - activeCookingMinutes * 5 + pantryMatchedRequirementCount * 10 - plannedRemainder * 20 + householdScore - basketPenalty
+  const prepAdvantage = request.practicalPrep ? routes.reduce((sum, route) => sum + (route.cookingWindowId === 'cooking-window-sunday-prep' ? 500 * route.allocations.length : route.pattern === 'dedicated-prep' ? -500 : 0) + (route.pattern === 'prior-meal-leftovers' ? 600 : 0), 0) : 0
+  const total = coveredRequirements * 100_000 + distinctDinners * 10_000 + preferredMealCount * 2_000 + likedMealCount * 2_000 - dislikedMealCount * 50_000 - dinnerRepeatCount * 1_000 - consecutiveDinnerRepeatCount * 4_000 - breakfastRepeatCount * 25 - activeCookingMinutes * 5 + pantryMatchedRequirementCount * 10 - plannedRemainder * 20 + householdScore + prepAdvantage - basketPenalty
   return { total, coveredRequirements, distinctDinners, preferredMealCount, likedMealCount, dislikedMealCount, dinnerRepeatCount, consecutiveDinnerRepeatCount, breakfastRepeatCount, activeCookingMinutes, pantryMatchedRequirementCount, plannedRemainder }
 }
 
@@ -343,7 +344,7 @@ function routeOrderingScore(request: PlanningRequest, route: RealizedRoute, stat
   const requirements = new Map(request.mealRequirements.map((item) => [item.mealRequirementId, item]))
   const selectedDinnerIds = new Set(state.routes.flatMap((item) => item.allocations.some(({ mealRequirementId }) => requirements.get(mealRequirementId)?.meal === 'dinner') ? [item.recipeId] : []))
   const coversDinner = route.allocations.some(({ mealRequirementId }) => requirements.get(mealRequirementId)?.meal === 'dinner')
-  const variety = coversDinner && !selectedDinnerIds.has(route.recipeId) ? 10_000 : 0
+  const variety = !coversDinner ? 0 : selectedDinnerIds.has(route.recipeId) ? (request.practicalPrep ? -4_500 : 0) : (request.practicalPrep ? 15_000 : 10_000)
   const preference = request.preferences.householdRecipePreferences.find(({ recipeId }) => recipeId === route.recipeId)
   const dislike = preference?.dislikedVotes ? 50_000 : 0
   const acceptance = request.preferences.preferredRecipeIds.includes(route.recipeId) || (preference?.likedVotes && !preference.dislikedVotes) ? 2_000 : 0
@@ -390,7 +391,9 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
   const basketPenalty = (routes: RealizedRoute[]) => {
     if (!request.prices?.length) return 0
     const priced = priceBasket(demandFor(routes))
-    return Math.min(4_000, priced.checkout * 65 + priced.perishableRemainderValue * 30 + priced.unpriced * 120)
+    if (!request.costPriority) return Math.min(4_000, priced.checkout * 65 + priced.perishableRemainderValue * 30 + priced.unpriced * 120)
+    const dollars = { low: 65, balanced: 160, high: 320 }[request.costPriority]
+    return priced.checkout * dollars + priced.perishableRemainderValue * dollars * 0.45 + priced.unpriced * dollars
   }
   const routesByRequirement = new Map(required.map(({ mealRequirementId }) => [mealRequirementId, eligible.filter(({ allocations }) => allocations.some((allocation) => allocation.mealRequirementId === mealRequirementId))]))
   let nodesVisited = 0

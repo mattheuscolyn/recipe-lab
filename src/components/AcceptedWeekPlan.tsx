@@ -127,7 +127,7 @@ export function AcceptedWeekCalendar({
                   <div>
                     <span>{meal}</span>
                     {item?.service ? (
-                      <b>{item.service === "fresh" ? "Fresh" : "Leftover"}</b>
+                      <b>{item.service === "fresh" ? "Fresh" : item.service === "frozen-leftover" ? "Frozen" : "Leftover"}</b>
                     ) : null}
                   </div>
                   {item?.status === "planned" ? (

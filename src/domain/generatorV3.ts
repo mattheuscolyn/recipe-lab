@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { pantryAvailabilitySchema } from './planningGroceryV3'
 import { allocateBatchToMeals, mealRequirementSchema, outputAmountSchema, planCookingBatch, preparedFoodLotSchema, scheduleCookEvent, type MealRequirement } from './planningV3'
-import { recipeV3Schema } from './recipeV3'
+import { recipeV3Schema, type RecipeV3 } from './recipeV3'
 import { localPriceSchema } from './basketPricing'
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-[a-z0-9-]+$`), `Expected a ${prefix}- identifier`)
@@ -99,6 +99,8 @@ export const planningRequestSchema = z.object({
   recentLookbackDays: z.number().int().min(0).max(180).optional(),
   historyAsOf: z.iso.date().optional(),
   prices: localPriceSchema.array().optional(),
+  practicalPrep: z.boolean().optional(),
+  costPriority: z.enum(['low', 'balanced', 'high']).optional(),
   cookingWindows: z.array(cookingWindowSchema),
   serviceAssessments: z.array(officeServiceAssessmentSchema),
   hardConstraints: z.object({
@@ -275,6 +277,11 @@ function reviewedSourced(value: { value: unknown; confidence: string; evidenceId
   return Boolean(value && value.value !== null && ['reported', 'reviewed'].includes(value.confidence) && value.evidenceIds.length)
 }
 
+// Extra household batches reserve more effort unless there is an independent scaled time review.
+export function cookingEffortScale(request: PlanningRequest, recipe: RecipeV3, multiplier: number) {
+  return request.practicalPrep && recipe.identity.revisionId.includes('-prep-') && recipe.source.rights.factualMetadataUse === 'private-household' ? Math.max(1, multiplier) : 1
+}
+
 function addOfficeLunchReasons(request: PlanningRequest, candidate: GeneratorCandidate, requirement: MealRequirement, assessment: OfficeServiceAssessment | null, reasons: RejectedReason[]) {
   const policy = request.officeLunchPolicy
   if (!policy.enabled || requirement.meal !== 'lunch') return
@@ -382,8 +389,9 @@ function evaluateValidatedCandidate(request: PlanningRequest, candidateInput: Ge
   const serviceAssessment = referencedServiceAssessment?.recipeId === recipe.identity.recipeId && referencedServiceAssessment.recipeRevisionId === recipe.identity.revisionId ? referencedServiceAssessment : null
 
   const requirements = new Map(request.mealRequirements.map((requirement) => [requirement.mealRequirementId, requirement]))
-  const reviewedTotalMinutes = reviewedSourced(recipe.effort.totalMinutes) ? recipe.effort.totalMinutes.value : null
-  const reviewedActiveMinutes = reviewedSourced(recipe.effort.activeMinutes) ? recipe.effort.activeMinutes.value : null
+  const effortScale = cookingEffortScale(request, recipe, candidate.batchMultiplier)
+  const reviewedTotalMinutes = reviewedSourced(recipe.effort.totalMinutes) ? Math.ceil(recipe.effort.totalMinutes.value! * effortScale) : null
+  const reviewedActiveMinutes = reviewedSourced(recipe.effort.activeMinutes) ? Math.ceil(recipe.effort.activeMinutes.value! * effortScale) : null
   const expectedReadyAt = typeof reviewedTotalMinutes === 'number' ? new Date(Date.parse(candidate.cookingStartsAt) + reviewedTotalMinutes * 60_000).toISOString() : null
   if (candidate.strategy === 'dedicated-prep' && candidate.allocations.some(({ service }) => service !== 'fresh') && !candidate.storageStartsAt) {
     reasons.push(reason(
@@ -441,9 +449,12 @@ function evaluateValidatedCandidate(request: PlanningRequest, candidateInput: Ge
       }
     }
     const applicableServiceAssessment = serviceAssessment?.applicableServices.includes(allocation.service) ? serviceAssessment : null
+    if (allocation.service === 'frozen-leftover' && (!reviewedSourced(recipe.suitability.thawRequired) || recipe.suitability.thawRequired.value !== false || !reviewedSourced(recipe.suitability.reheatMethod) || applicableServiceAssessment?.reheating.value !== 'suitable')) {
+      reasons.push(reason('storage-evidence-missing', 'review-needed', 'Frozen service requires reviewed direct-from-frozen reheating and no thaw task.', entityIds, ['recipe.suitability.reheatMethod', 'recipe.suitability.thawRequired']))
+    }
     if (allocation.service === 'fresh') {
       if (requirement.intendedAt === null) reasons.push(reason('meal-service-time-required', 'review-needed', 'An exact fresh meal time is required to prove the food will be ready before service.', entityIds, ['mealRequirement.intendedAt']))
-      if (requirement.constraints.maxActiveMinutes !== null && reviewedSourced(recipe.effort.activeMinutes) && (recipe.effort.activeMinutes.value as number) > requirement.constraints.maxActiveMinutes) reasons.push(reason('active-time-exceeded', 'rejected', 'Recipe active time exceeds the fresh meal limit.', entityIds))
+      if (requirement.constraints.maxActiveMinutes !== null && reviewedActiveMinutes !== null && reviewedActiveMinutes > requirement.constraints.maxActiveMinutes) reasons.push(reason('active-time-exceeded', 'rejected', 'Recipe active time exceeds the fresh meal limit.', entityIds))
       if (requirement.constraints.maxElapsedMinutes !== null && reviewedTotalMinutes !== null && reviewedTotalMinutes > requirement.constraints.maxElapsedMinutes) reasons.push(reason('elapsed-time-exceeded', 'rejected', 'Recipe elapsed time exceeds the fresh meal limit.', entityIds))
     } else {
       if (requirement.constraints.maxActiveMinutes !== null) {

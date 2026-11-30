@@ -36,6 +36,10 @@ export type GenerateWeekPreviewConfiguration = {
   overrides?: Record<string, MealOverride>
   pantry?: PantryAvailability[]
   personalRecipes?: RecipeV3[]
+  personalAssessments?: PlanningRequest['serviceAssessments']
+  allowOfficeRice?: boolean
+  allowOfficeAssembly?: boolean
+  costPriority?: PlanningRequest['costPriority']
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -116,7 +120,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
     ...dates.flatMap((date) => [
       { cookingWindowId: `cooking-window-${date}-breakfast`, start: localDateTimeToIso(date, '06:30', configuration.timeZone), end: localDateTimeToIso(date, '08:00', configuration.timeZone), maxActiveMinutes: 25 },
       ...(cookLunchAtHome ? [{ cookingWindowId: `cooking-window-${date}-lunch`, start: localDateTimeToIso(date, '11:00', configuration.timeZone), end: localDateTimeToIso(date, '12:00', configuration.timeZone), maxActiveMinutes: 30 }] : []),
-      { cookingWindowId: `cooking-window-${date}-prep`, start: localDateTimeToIso(date, '14:00', configuration.timeZone), end: localDateTimeToIso(date, '17:00', configuration.timeZone), maxActiveMinutes: 60 },
+      ...(configuration.mode === 'demo' || !configuration.officeLunches ? [{ cookingWindowId: `cooking-window-${date}-prep`, start: localDateTimeToIso(date, '14:00', configuration.timeZone), end: localDateTimeToIso(date, '17:00', configuration.timeZone), maxActiveMinutes: 60 }] : []),
       { cookingWindowId: `cooking-window-${date}-dinner`, start: localDateTimeToIso(date, '17:00', configuration.timeZone), end: localDateTimeToIso(date, '19:00', configuration.timeZone), maxActiveMinutes: configuration.maxDinnerActiveMinutes },
     ]),
   ]
@@ -137,7 +141,9 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
     historyAsOf: configuration.historyAsOf,
     prices: configuration.prices,
     cookingWindows,
-    serviceAssessments: catalog.assessments,
+    serviceAssessments: [...catalog.assessments, ...(configuration.mode === 'real' ? configuration.personalAssessments ?? [] : [])],
+    practicalPrep: configuration.mode === 'real' ? true : undefined,
+    costPriority: configuration.costPriority,
     hardConstraints: { avoidedRecipeIds: configuration.avoidedRecipeIds, avoidedIngredientIds: [] },
     preferences: {
       preferredRecipeIds: configuration.preferredRecipeIds,
@@ -152,7 +158,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
       }}).filter(({ recipeId }) => recipeById.has(recipeId)),
     },
     lockedChoices,
-    officeLunchPolicy: { enabled: configuration.officeLunches, maxAssembly: 'none', requireReheatingSuitable: true, allowIntrusiveOdors: false, allowRiceBased: false },
+    officeLunchPolicy: { enabled: configuration.officeLunches, maxAssembly: configuration.allowOfficeAssembly ? 'any' : 'none', requireReheatingSuitable: true, allowIntrusiveOdors: false, allowRiceBased: configuration.allowOfficeRice ?? false },
   })
 }
 
