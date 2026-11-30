@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { pantryAvailabilitySchema } from './planningGroceryV3'
 import { allocateBatchToMeals, mealRequirementSchema, outputAmountSchema, planCookingBatch, preparedFoodLotSchema, scheduleCookEvent, type MealRequirement } from './planningV3'
 import { recipeV3Schema } from './recipeV3'
+import { localPriceSchema } from './basketPricing'
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-[a-z0-9-]+$`), `Expected a ${prefix}- identifier`)
 const recipeId = z.string().uuid()
@@ -11,6 +12,7 @@ const householdRecipePreferenceSchema = z.object({
   likedVotes: z.number().int().nonnegative(),
   dislikedVotes: z.number().int().nonnegative(),
   unknownVotes: z.number().int().nonnegative(),
+  rating: z.number().int().min(1).max(5).nullable().optional(),
 }).refine((preference) => preference.likedVotes + preference.dislikedVotes + preference.unknownVotes > 0, 'Household preference needs at least one vote')
 
 export const officeLunchPolicySchema = z.object({
@@ -94,6 +96,9 @@ export const planningRequestSchema = z.object({
   pantry: z.array(pantryAvailabilitySchema),
   preparedLots: z.array(preparedFoodLotSchema),
   recentMeals: z.array(z.object({ recipeId, servedAt: z.iso.datetime() })),
+  recentLookbackDays: z.number().int().min(0).max(180).optional(),
+  historyAsOf: z.iso.date().optional(),
+  prices: localPriceSchema.array().optional(),
   cookingWindows: z.array(cookingWindowSchema),
   serviceAssessments: z.array(officeServiceAssessmentSchema),
   hardConstraints: z.object({

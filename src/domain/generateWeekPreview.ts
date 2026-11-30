@@ -5,6 +5,7 @@ import { planningRequestSchema, type PlanningRequest } from './generatorV3'
 import { applyRecipeApprovalManifest } from './recipeApprovalV3'
 import type { PantryAvailability } from './planningGroceryV3'
 import type { RecipeV3 } from './recipeV3'
+import type { LocalPrice } from './basketPricing'
 
 export type GenerateWeekMode = 'demo' | 'real'
 export type MealKind = 'breakfast' | 'lunch' | 'dinner'
@@ -24,6 +25,14 @@ export type GenerateWeekPreviewConfiguration = {
   avoidedRecipeIds: string[]
   preferredRecipeIds: string[]
   householdVotes?: Record<string, { personA: HouseholdVote; personB: HouseholdVote }>
+  ratings?: Record<string, number | null>
+  recentMeals?: PlanningRequest['recentMeals']
+  recentLookbackDays?: number
+  historyAsOf?: string
+  prices?: LocalPrice[]
+  lunchDays?: number[]
+  dinnerDays?: number[]
+  notForLunch?: string[]
   overrides?: Record<string, MealOverride>
   pantry?: PantryAvailability[]
   personalRecipes?: RecipeV3[]
@@ -78,10 +87,11 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
   const meals: MealKind[] = ['breakfast', 'lunch', 'dinner']
   const cookLunchAtHome = configuration.cookLunchAtHome === true && !configuration.officeLunches
   const recipeById = new Map(catalog.recipes.map((recipe) => [recipe.identity.recipeId, recipe]))
-  const mealRequirements = dates.flatMap((date) => meals.map((meal) => {
+  const mealRequirements = dates.flatMap((date, dayIndex) => meals.map((meal) => {
     const override = configuration.overrides?.[keyFor(date, meal)] ?? {}
     const portions = override.portions ?? configuration.portions[meal]
-    const skipped = override.skipped ?? !configuration.includedMeals[meal]
+    const days = meal === 'lunch' ? configuration.lunchDays : meal === 'dinner' ? configuration.dinnerDays : undefined
+    const skipped = override.skipped ?? (!configuration.includedMeals[meal] || (days !== undefined && !days.includes(dayIndex)))
     const locked = Boolean(override.lockedRecipeId && recipeById.has(override.lockedRecipeId))
     return {
       mealRequirementId: `meal-requirement-${date}-${meal}`,
@@ -95,7 +105,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
         maxActiveMinutes: meal === 'breakfast' ? 25 : meal === 'lunch' ? (cookLunchAtHome ? 30 : 10) : configuration.maxDinnerActiveMinutes,
         maxElapsedMinutes: meal === 'breakfast' ? 90 : meal === 'lunch' ? (cookLunchAtHome ? 60 : 15) : 120,
         mustUseIngredientIds: [],
-        avoidRecipeIds: override.avoidRecipeIds ?? [],
+        avoidRecipeIds: [...new Set([...(override.avoidRecipeIds ?? []), ...(meal === 'lunch' ? configuration.notForLunch ?? [] : [])])],
         allowLunchCooking: cookLunchAtHome,
       },
       lock: { locked, reason: locked ? 'Locked in the interactive draft preview.' : null },
@@ -122,18 +132,24 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
     recipeSnapshot: catalog.recipes,
     pantry: configuration.pantry ?? [],
     preparedLots: [],
-    recentMeals: [],
+    recentMeals: configuration.recentMeals ?? [],
+    recentLookbackDays: configuration.recentLookbackDays,
+    historyAsOf: configuration.historyAsOf,
+    prices: configuration.prices,
     cookingWindows,
     serviceAssessments: catalog.assessments,
     hardConstraints: { avoidedRecipeIds: configuration.avoidedRecipeIds, avoidedIngredientIds: [] },
     preferences: {
       preferredRecipeIds: configuration.preferredRecipeIds,
-      householdRecipePreferences: Object.entries(configuration.householdVotes ?? {}).map(([recipeId, votes]) => ({
+      householdRecipePreferences: [...new Set([...Object.keys(configuration.householdVotes ?? {}), ...Object.keys(configuration.ratings ?? {})])].map((recipeId) => {
+        const votes = configuration.householdVotes?.[recipeId] ?? { personA: 'unknown', personB: 'unknown' }
+        return {
         recipeId,
         likedVotes: [votes.personA, votes.personB].filter((vote) => vote === 'like').length,
         dislikedVotes: [votes.personA, votes.personB].filter((vote) => vote === 'dislike').length,
         unknownVotes: [votes.personA, votes.personB].filter((vote) => vote === 'unknown').length,
-      })).filter(({ recipeId }) => recipeById.has(recipeId)),
+        rating: configuration.ratings?.[recipeId],
+      }}).filter(({ recipeId }) => recipeById.has(recipeId)),
     },
     lockedChoices,
     officeLunchPolicy: { enabled: configuration.officeLunches, maxAssembly: 'none', requireReheatingSuitable: true, allowIntrusiveOdors: false, allowRiceBased: false },

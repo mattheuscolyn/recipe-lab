@@ -886,3 +886,18 @@ export function importedRecipeToPersonalInput(
     updatedAt: now,
   });
 }
+
+export const ingredientNeedsPlanningReview = (line: RecipeV2['requirements'][number]) =>
+  !line.optional && line.nonQuantified !== 'to-taste' && (line.quantity === null || line.confidence === 'needs-review');
+
+/** Enable a household-confirmed set atomically. Never replace an existing private revision. */
+export function enableReviewedImports(storage: Storage, library: PersonalRecipeLibrary, inputs: PersonalRecipeInput[], ingredients: CanonicalIngredient[]): PersonalRecipeLibrary {
+  const seen = new Set(library.recipes.map(({ personalRecipeId }) => personalRecipeId));
+  const records = inputs.map((input) => {
+    if (seen.has(input.personalRecipeId)) throw new Error('An imported recipe is already enabled. Open its private revision to edit it.');
+    seen.add(input.personalRecipeId);
+    const recipe = buildPersonalRecipeRevision(input, ingredients);
+    return { personalRecipeId: input.personalRecipeId, activeRevisionId: recipe.identity.revisionId, revisions: [{ input, recipe }] };
+  });
+  return persistPersonalRecipeLibrary(storage, library, { ...library, recipes: [...library.recipes, ...records] });
+}

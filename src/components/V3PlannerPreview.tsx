@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients } from "../data/recipeLibrary";
 import { activePersonalRecipes, inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
-import { requestSavedWeekEdit, type SavedWeekEdit } from "../domain/savedWeekEdits";
+import { pinOtherMealChoices, preservedOtherMeals, requestSavedWeekEdit, type SavedWeekEdit } from "../domain/savedWeekEdits";
 import { generateWeekDraftAsync } from "../domain/generateWeekDraftAsync";
 import type { RecipeV2 } from "../domain/catalog";
 import { shiftWeek, weekDates } from "../domain/mealPlan";
@@ -64,6 +64,7 @@ export function V3PlannerPreview({
       () => loadAcceptedWeekPlan(window.localStorage).envelope,
     );
   const [editingWeek, setEditingWeek] = useState(false);
+  const [feedbackRevision, setFeedbackRevision] = useState(0);
   const [weekEditMessage, setWeekEditMessage] = useState("");
   const [weekEdit, setWeekEdit] = useState<{ candidate: AcceptedWeekPlan; fingerprint: string; otherMealsChanged: number } | null>(null);
   const editReviewRef = useRef<HTMLElement>(null);
@@ -127,12 +128,13 @@ export function V3PlannerPreview({
       const library = inspectPersonalRecipeLibrary(window.localStorage).library;
       const { generationRequest, request, targetId, unlockMealRequirementId } = requestSavedWeekEdit(acceptedPlan.current, edit, pantry, library ? activePersonalRecipes(library) : []);
       const draft = await generateWeekDraftAsync({
-        request: generationRequest,
+        request: edit.action === "try-another" ? pinOtherMealChoices(generationRequest, acceptedPlan.current.draft, targetId) : generationRequest,
         ingredients: library ? personalIngredientCatalog(library, canonicalIngredients) : canonicalIngredients,
         options: { maxSearchNodes: 12_000, maxOptionsPerRequirement: 8, maxCompleteSolutions: 6, maxRoutes: 900, maxPrepWindowsPerRoute: 1, maxStoredMealsPerBatch: 3 },
       });
       const target = draft.meals.find(({ mealRequirementId }) => mealRequirementId === targetId);
       if (edit.action !== "skip" && target?.status !== "planned") throw new Error("No feasible recipe fits this change. Your saved week is still available.");
+      if (edit.action === "try-another" && !preservedOtherMeals(acceptedPlan.current.draft, draft, targetId)) throw new Error("This swap would leave another meal without its recipe. The saved week is unchanged.");
       const review = reviewWeekDraftAcceptance({
         mode: "real", request, draft, current: acceptedPlan.current.personalData,
         acceptedAt: new Date().toISOString(), confirmReplaceProspective: true, unlockMealRequirementId,
@@ -206,6 +208,7 @@ export function V3PlannerPreview({
             key={acceptedPlan.fingerprint}
             envelope={acceptedPlan}
             onEdit={(edit) => void editWeek(edit)}
+            onFeedback={() => setFeedbackRevision((revision) => revision + 1)}
             busy={editingWeek || Boolean(weekEdit)}
           />
           <section className="grocery-toolbar" ref={editReviewRef} tabIndex={-1} aria-label="Saved week changes">
@@ -235,6 +238,8 @@ export function V3PlannerPreview({
         }
         acceptedPlan={acceptedPlan}
         onAccepted={setAcceptedPlan}
+        householdPreferences={preview.data.preferences}
+        feedbackRevision={feedbackRevision}
       />
 
       {saved.error ? (

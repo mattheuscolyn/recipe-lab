@@ -189,3 +189,17 @@
   .saved-meal-actions button, .imported-recipe-browser article > button { min-height: 44px; }
   .accepted-grocery .coverage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.bulk-review,.basket-estimate { padding: 1rem; margin-block: .75rem; border: 1px solid var(--line); background: var(--cream); }
+.bulk-review summary,.basket-estimate summary,.meal-feedback summary { cursor: pointer; font-weight: 700; }
+.bulk-review-list { max-height: 24rem; overflow: auto; margin-block: .75rem; }
+.bulk-review-list article { padding: .5rem; border-bottom: 1px solid var(--line); }
+.bulk-review-list article small { display: block; }
+.bulk-review-list fieldset,.basket-estimate form { display: flex; gap: .6rem; flex-wrap: wrap; align-items: end; }
+.bulk-review-list fieldset label,.basket-estimate form label { display: grid; gap: .25rem; }
+.bulk-review input[type=number],.basket-estimate input[type=number] { width: 6rem; }
+.meal-feedback { overflow-wrap: anywhere; font-size: .8rem; }
+.meal-feedback input[type=datetime-local] { width: 100%; }
+.generate-primary-action { display: block; margin-top: 1rem; padding: .75rem 1.2rem; min-height: 44px; }
+.generate-week .generate-config { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.generate-week .generate-config > details { grid-column: 1 / -1; }
+@media (max-width: 720px) { .generate-week .generate-config { grid-template-columns: minmax(0, 1fr); } }

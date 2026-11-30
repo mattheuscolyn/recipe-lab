@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { libraryIngredients as canonicalIngredients } from "../data/recipeLibrary";
+import { useEffect, useMemo, useState } from "react";
+import { libraryIngredients as canonicalIngredients, libraryRecipes } from "../data/recipeLibrary";
 import {
   buildGenerateWeekPreviewRequest,
   generateWeekConfigurationFingerprint,
@@ -12,7 +12,7 @@ import {
 } from "../domain/generateWeekPreview";
 import type { PantryAvailability } from "../domain/planningGroceryV3";
 import type { PlanningRequest } from "../domain/generatorV3";
-import type { WeekDraft } from "../domain/weekGeneratorV3";
+import { recentRecipeIds, type WeekDraft } from "../domain/weekGeneratorV3";
 import { generateWeekDraftAsync } from "../domain/generateWeekDraftAsync";
 import {
   activePersonalRecipes,
@@ -21,6 +21,11 @@ import {
   personalIngredientCatalog,
 } from "../domain/personalRecipesV3";
 import { PersonalRecipeForm } from "./PersonalRecipeForm";
+import { BulkRecipeReview } from "./BulkRecipeReview";
+import { eatingPreferences, loadEatingHistory, loadHouseholdSettings, loadRecipeFeedback, saveHouseholdSettings } from "../domain/householdPlanning";
+import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
+import { pinOtherMealChoices, preservedOtherMeals } from "../domain/savedWeekEdits";
+import { MealFeedback } from "./MealFeedback";
 import type { PersonalDataV3 } from "../domain/personalDataV3";
 import {
   commitAcceptedWeekPlan,
@@ -66,6 +71,8 @@ export function GenerateWeekExperience({
   currentPersonalData,
   acceptedPlan,
   onAccepted,
+  householdPreferences,
+  feedbackRevision = 0,
 }: {
   weekStart: string;
   timeZone: string;
@@ -74,26 +81,34 @@ export function GenerateWeekExperience({
   currentPersonalData?: PersonalDataV3;
   acceptedPlan?: AcceptedWeekPlanEnvelope | null;
   onAccepted?: (envelope: AcceptedWeekPlanEnvelope) => void;
+  householdPreferences?: PersonalDataV3['preferences'];
+  feedbackRevision?: number;
 }) {
   const [mode, setMode] = useState<GenerateWeekMode>("real");
+  const [settings] = useState(loadHouseholdSettings);
   const [includedMeals, setIncludedMeals] = useState<Record<MealKind, boolean>>(
-    { breakfast: true, lunch: true, dinner: true },
+    settings.includedMeals,
   );
-  const [portions, setPortions] = useState<Record<MealKind, number>>({
-    breakfast: 2,
-    lunch: 2,
-    dinner: 2,
-  });
-  const [sundayPrep, setSundayPrep] = useState(true);
-  const [officeLunches, setOfficeLunches] = useState(true);
-  const [cookLunchAtHome, setCookLunchAtHome] = useState(false);
-  const [maxDinnerActiveMinutes, setMaxDinnerActiveMinutes] = useState(45);
+  const [portions, setPortions] = useState(settings.portions);
+  const [sundayPrep, setSundayPrep] = useState(settings.sundayPrep);
+  const [officeLunches, setOfficeLunches] = useState(settings.officeLunches);
+  const [cookLunchAtHome, setCookLunchAtHome] = useState(settings.cookLunchAtHome);
+  const [maxDinnerActiveMinutes, setMaxDinnerActiveMinutes] = useState(settings.maxDinnerActiveMinutes);
+  const [lunchDays, setLunchDays] = useState(settings.lunchDays);
+  const [dinnerDays, setDinnerDays] = useState(settings.dinnerDays);
+  const [lookbackDays, setLookbackDays] = useState(settings.lookbackDays);
   const [overrides, setOverrides] = useState<Record<string, MealOverride>>({});
-  const [avoidedRecipeIds, setAvoidedRecipeIds] = useState<string[]>([]);
-  const [preferredRecipeIds, setPreferredRecipeIds] = useState<string[]>([]);
+  const [avoidedRecipeIds, setAvoidedRecipeIds] = useState(settings.avoidedRecipeIds);
+  const [preferredRecipeIds, setPreferredRecipeIds] = useState(settings.preferredRecipeIds);
   const [householdVotes, setHouseholdVotes] = useState<
     Record<string, { personA: HouseholdVote; personB: HouseholdVote }>
-  >({});
+  >(settings.householdVotes);
+  useEffect(() => {
+    try { saveHouseholdSettings({ includedMeals, portions, sundayPrep, officeLunches, cookLunchAtHome, maxDinnerActiveMinutes, lunchDays, dinnerDays, lookbackDays, avoidedRecipeIds, preferredRecipeIds, householdVotes }); }
+    catch { /* The planner remains usable in the current tab if browser storage is unavailable. */ }
+  }, [includedMeals, portions, sundayPrep, officeLunches, cookLunchAtHome, maxDinnerActiveMinutes, lunchDays, dinnerDays, lookbackDays, avoidedRecipeIds, preferredRecipeIds, householdVotes]);
+  const [draftFeedbackRevision, setDraftFeedbackRevision] = useState(0);
+  const history = useMemo(() => ({ revision: feedbackRevision + draftFeedbackRevision, meals: loadEatingHistory(), feedback: loadRecipeFeedback() }), [feedbackRevision, draftFeedbackRevision]);
   const [result, setResult] = useState<Result | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,6 +158,14 @@ export function GenerateWeekExperience({
     avoidedRecipeIds,
     preferredRecipeIds,
     householdVotes,
+    lunchDays,
+    dinnerDays,
+    recentLookbackDays: lookbackDays,
+    historyAsOf: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
+    recentMeals: history.meals,
+    ratings: eatingPreferences(history.meals, Object.fromEntries(Object.entries(householdPreferences ?? currentPersonalData?.preferences ?? {}).map(([id, preference]) => [id, preference.personalRating])), history.feedback.disliked),
+    notForLunch: history.feedback.notForLunch,
+    prices: loadLocalPrices(ingredients),
     overrides: nextOverrides,
     pantry,
     personalRecipes,
@@ -150,6 +173,7 @@ export function GenerateWeekExperience({
   const generate = (
     nextOverrides = overrides,
     nextMode: GenerateWeekMode = mode,
+    targetedMealId?: string,
   ) => {
     setGenerating(true);
     setError(null);
@@ -158,7 +182,7 @@ export function GenerateWeekExperience({
         const nextConfiguration = configuration(nextOverrides, nextMode);
         const request = buildGenerateWeekPreviewRequest(nextConfiguration);
         const draft = await generateWeekDraftAsync({
-          request,
+          request: targetedMealId && result ? pinOtherMealChoices(request, result.draft, targetedMealId) : request,
           ingredients,
           options: {
             maxSearchNodes: 12_000,
@@ -169,6 +193,10 @@ export function GenerateWeekExperience({
             maxStoredMealsPerBatch: 3,
           },
         });
+        if (targetedMealId && result && (!preservedOtherMeals(result.draft, draft, targetedMealId) || (nextOverrides[targetedMealId.replace(/^meal-requirement-/, "")]?.skipped !== true && !draft.meals.some((meal) => meal.mealRequirementId === targetedMealId && meal.status === "planned")))) {
+          throw new Error("No feasible change keeps the other meals. Your draft is unchanged.");
+        }
+        if (targetedMealId) setOverrides(nextOverrides);
         setResult({
           request,
           draft,
@@ -196,8 +224,8 @@ export function GenerateWeekExperience({
   ) => {
     const key = requirementKey(date, meal);
     const next = { ...overrides, [key]: { ...overrides[key], ...patch } };
-    setOverrides(next);
-    if (regenerate) generate(next);
+    if (regenerate) generate(next, mode, `meal-requirement-${key}`);
+    else setOverrides(next);
   };
   const visibleResult =
     result?.request.horizon.start === weekStart &&
@@ -216,6 +244,20 @@ export function GenerateWeekExperience({
     ]),
   );
   const draft = visibleResult?.draft ?? null;
+  const costs = draft ? createBasketPricer(ingredients, visibleResult?.request.prices ?? [])(draft.groceryDemand) : null;
+  const recent = visibleResult ? recentRecipeIds(visibleResult.request) : new Set<string>();
+  const recentBatches = draft?.selectedRoutes.filter(({ recipeId }) => recent.has(recipeId)).length ?? 0;
+  const plannedPortions = draft?.meals.reduce((sum, meal) => sum + (meal.status === "planned" ? meal.requestedPortions : 0), 0) ?? 0;
+  const sourceCalories = new Map(libraryRecipes.flatMap((recipe) => {
+    const value = recipe.source.nutritionPerServing?.find((metric) => metric.name === "Calories" && metric.unit === "kcal");
+    return value ? [[recipe.id, value.amount] as const] : [];
+  }));
+  const calories = draft?.meals.flatMap((meal) => {
+    const recipe = recipeById.get(meal.recipeId ?? "");
+    const value = recipe?.nutrition.caloriesKcal.value ?? sourceCalories.get(meal.recipeId ?? "");
+    const servings = recipe?.output.planningGuidance.sourceServingsPerMealPortion?.value;
+    return value != null && servings && recipe?.nutrition.basis === "source-serving" ? [value * servings * meal.requestedPortions] : [];
+  }) ?? [];
   const planned =
     draft?.meals.filter(({ status }) => status === "planned").length ?? 0;
   const required =
@@ -302,9 +344,6 @@ export function GenerateWeekExperience({
                   setMode(value);
                   setResult(null);
                   setOverrides({});
-                  setAvoidedRecipeIds([]);
-                  setPreferredRecipeIds([]);
-                  setHouseholdVotes({});
                 }}
               >
                 {value === "demo" ? "Try synthetic demo" : "Use my recipes"}
@@ -314,6 +353,9 @@ export function GenerateWeekExperience({
         </details>
       </div>
 
+      <button type="button" className="primary generate-primary-action" disabled={generating} onClick={() => generate()}>
+        {generating ? "Building your week…" : "Generate my week"}
+      </button>
       <div className={`mode-disclosure ${mode}`} role="status">
         <strong>{catalog.label}</strong>
         <span>
@@ -323,6 +365,7 @@ export function GenerateWeekExperience({
         </span>
       </div>
       {mode === "real" ? (
+        <><BulkRecipeReview library={personalLibrary} onSaved={(next) => { setPersonalLibrary(next); setResult(null); setAcceptanceReview(null); }} />
         <PersonalRecipeForm
           library={personalLibrary}
           recoveryError={personalLoad.error}
@@ -332,7 +375,7 @@ export function GenerateWeekExperience({
             setResult(null);
             setAcceptanceReview(null);
           }}
-        />
+        /></>
       ) : null}
 
       <div className="generate-config">
@@ -389,13 +432,18 @@ export function GenerateWeekExperience({
                 onChange={(event) =>
                   setPortions((current) => ({
                     ...current,
-                    [meal]: Math.max(1, Number(event.target.value) || 1),
+                    [meal]: Math.min(12, Math.max(1, Math.round(Number(event.target.value) || 1))),
                   }))
                 }
               />
             </label>
           ))}
         </fieldset>
+        <details>
+          <summary>Meal days and recent meals</summary>
+          <label>Recent-meal lookback (days) <input type="number" min="0" max="180" value={lookbackDays} onChange={(event) => setLookbackDays(Math.min(180, Math.max(0, Math.round(Number(event.target.value) || 0))))}/></label>
+          {([["Lunch", lunchDays, setLunchDays], ["Dinner", dinnerDays, setDinnerDays]] as const).map(([label, selected, setDays]) => <fieldset key={label}><legend>{label} days</legend>{dates.map((date, index) => <label key={index}><input type="checkbox" checked={selected.includes(index)} onChange={(event) => setDays((days) => event.target.checked ? [...days, index] : days.filter((day) => day !== index))}/>{friendly(date, { weekday: "short" })}</label>)}</fieldset>)}
+        </details>
         <fieldset>
           <legend>Cooking defaults</legend>
           <label>
@@ -524,18 +572,6 @@ export function GenerateWeekExperience({
             })}
           </div>
         </details>
-        <button
-          type="button"
-          className="primary generate-action"
-          disabled={generating}
-          onClick={() => generate()}
-        >
-          {generating
-            ? "Building a safe plan…"
-            : draft
-              ? "Generate Again"
-              : "Generate Week"}
-        </button>
       </div>
 
       {error ? (
@@ -603,6 +639,9 @@ export function GenerateWeekExperience({
                 ? `best plan found within ${draft.search.nodesVisited.toLocaleString()} bounded nodes.`
                 : `${draft.search.completeSolutionsEvaluated} complete solution${draft.search.completeSolutionsEvaluated === 1 ? "" : "s"} evaluated.`}
             </p>
+            {costs ? <p>Estimated priced-items checkout ${costs.checkout.toFixed(2)} after pantry · {costs.unpriced} unpriced or unresolved · {plannedPortions ? `$${(costs.checkout / plannedPortions).toFixed(2)} per portion` : "No portions planned"}.</p> : null}
+            <p>{draft.groceryDemand.lines.filter((line) => line.pantry.applied > 0).length} grocery lines use pantry stock · {recentBatches} selections repeat a recipe from the last {visibleResult?.request.recentLookbackDays ?? 28} days.</p>
+            <p>{calories.length ? `${Math.round(calories.reduce((sum, value) => sum + value, 0))} reported kcal across ${calories.length} of ${planned} meals` : "Calories unavailable for the proposed meals"} · {draft.cookEvents.filter((event) => new Intl.DateTimeFormat("en", { weekday: "short", timeZone }).format(new Date(event.intendedAt)) === "Sun").length} Sunday cook sessions.</p>
           </div>
           <div
             className={`shopping-readiness ${shoppingReady ? "ready" : "review"}`}
@@ -615,7 +654,7 @@ export function GenerateWeekExperience({
             <span>
               {shoppingReady
                 ? "Shopping quantities are consolidated and resolved."
-                : `${unresolvedLines} unresolved line${unresolvedLines === 1 ? "" : "s"} and ${draft.groceryDemand.uncertainties.length} shopping uncertaint${draft.groceryDemand.uncertainties.length === 1 ? "y" : "ies"} remain. Prices are not available in this v3 preview.`}
+                : `${unresolvedLines} unresolved line${unresolvedLines === 1 ? "" : "s"} and ${draft.groceryDemand.uncertainties.length} shopping uncertaint${draft.groceryDemand.uncertainties.length === 1 ? "y" : "ies"} remain. Review unresolved items before shopping.`}
             </span>
           </div>
           <section
@@ -693,6 +732,7 @@ export function GenerateWeekExperience({
                             {item.requestedPortions === 1 ? "" : "s"} ·{" "}
                             {serviceLabel(item.service)}
                           </small>
+                          {mode === "real" && item.recipeId ? <MealFeedback key={item.recipeId} mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={() => setDraftFeedbackRevision((revision) => revision + 1)}/> : null}
                           <div className="generated-actions">
                             <button
                               type="button"

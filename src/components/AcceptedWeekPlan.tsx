@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import type { AcceptedWeekPlanEnvelope } from "../domain/weekDraftAcceptanceV3";
 import type { SavedWeekEdit } from "../domain/savedWeekEdits";
+import { MealFeedback } from "./MealFeedback";
+import { BasketEstimate } from "./BasketEstimate";
+import { libraryIngredients } from "../data/recipeLibrary";
+import { inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
 
 const CHECKS_KEY = "recipe-lab.generated-grocery-checks.v1";
 const meals = ["breakfast", "lunch", "dinner"] as const;
@@ -39,10 +43,12 @@ export function AcceptedWeekCalendar({
   envelope,
   onEdit,
   busy = false,
+  onFeedback,
 }: {
   envelope: AcceptedWeekPlanEnvelope;
   onEdit?: (edit: SavedWeekEdit) => void;
   busy?: boolean;
+  onFeedback?: () => void;
 }) {
   const plan = envelope.current;
   const recipes = useMemo(
@@ -134,6 +140,7 @@ export function AcceptedWeekCalendar({
                         {item.requestedPortions} portion
                         {item.requestedPortions === 1 ? "" : "s"}
                       </small>
+                      {item.recipeId ? <MealFeedback mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={onFeedback}/> : null}
                       {onEdit ? (
                         <fieldset className="saved-meal-actions" disabled={busy} aria-label={`Edit ${friendly(date)} ${meal}`}>
                           <form onSubmit={(event) => {
@@ -249,8 +256,14 @@ export function AcceptedWeekGrocery({
     }
   };
   const demand = envelope.current.groceryProvenance.demand;
+  const planned = envelope.current.draft.meals.filter(({ status }) => status === "planned");
+  const [ingredients] = useState(() => {
+    const library = inspectPersonalRecipeLibrary(window.localStorage).library;
+    return library ? personalIngredientCatalog(library, libraryIngredients) : libraryIngredients;
+  });
   return (
     <section className="accepted-grocery" aria-label="Saved plan grocery list">
+      <BasketEstimate demand={demand} ingredients={ingredients} meals={planned.length} portions={planned.reduce((sum, meal) => sum + meal.requestedPortions, 0)}/>
       {demand.lines.map((line) => {
         const key = keyFor(
           envelope,
