@@ -68,6 +68,16 @@ export const recipeRequirementSchema = z.object({
 export const sourceSchema = z.object({
   publisher: text('Publisher', 120), author: text('Author', 120).nullable(), url: z.url(), checkedAt: z.iso.date(), selectionRationale: text('Selection rationale', 300),
   rating: z.number().min(0).max(5).nullable(), reviewCount: z.number().int().nonnegative().nullable(),
+  reportedTiming: text('Reported timing', 100).optional(),
+  nutritionPerServing: z.array(z.object({
+    name: z.enum(['Calories', 'Carbohydrates', 'Sugar', 'Protein', 'Fat', 'Fiber', 'Sodium', 'Cholesterol']),
+    amount: z.number().finite().nonnegative(),
+    unit: z.enum(['g', 'mg', 'kcal']),
+  })).min(1).optional(),
+  reuse: z.discriminatedUnion('policy', [
+    z.object({ policy: z.literal('canada-noncommercial'), termsUrl: z.literal('https://www.canada.ca/en/transparency/terms.html'), snapshotUrl: z.url() }),
+    z.object({ policy: z.literal('cc-by-sa-4.0'), termsUrl: z.literal('https://en.wikibooks.org/wiki/Wikibooks:Copyrights'), licenseUrl: z.literal('https://creativecommons.org/licenses/by-sa/4.0/'), snapshotUrl: z.string().regex(/^https:\/\/en\.wikibooks\.org\/w\/index\.php\?oldid=\d+$/) }),
+  ]).optional(),
 })
 
 export const recipeV2Schema = z.object({
@@ -90,11 +100,11 @@ export const recipeV2Schema = z.object({
       assumption: text('Planning assumption', 240).nullable(),
     }),
   }),
-  times: z.object({ prepMinutes: z.number().int().nonnegative(), cookMinutes: z.number().int().nonnegative(), totalMinutes: z.number().int().positive() }),
+  times: z.object({ prepMinutes: z.number().int().nonnegative().nullable(), cookMinutes: z.number().int().nonnegative().nullable(), totalMinutes: z.number().int().positive() }),
   requirements: z.array(recipeRequirementSchema).min(1), methodSummary: z.array(text('Method step', 420)).min(1).max(12), source: sourceSchema,
   review: z.object({ status: z.enum(['source-reviewed', 'kitchen-tested']), reviewedAt: z.iso.date(), ingredientCompletenessReviewed: z.literal(true), methodIndependentlyWritten: z.literal(true) }),
 }).superRefine((recipe, context) => {
-  if (recipe.times.totalMinutes < recipe.times.prepMinutes + recipe.times.cookMinutes) context.addIssue({ code: 'custom', path: ['times', 'totalMinutes'], message: 'Total time cannot be shorter than prep plus cook time' })
+  if (recipe.times.totalMinutes < (recipe.times.prepMinutes ?? 0) + (recipe.times.cookMinutes ?? 0)) context.addIssue({ code: 'custom', path: ['times', 'totalMinutes'], message: 'Total time cannot be shorter than the reported components' })
   if (new Set(recipe.requirements.map(({ id: requirementId }) => requirementId)).size !== recipe.requirements.length) context.addIssue({ code: 'custom', path: ['requirements'], message: 'Requirement ids must be unique' })
 })
 

@@ -210,8 +210,8 @@ export function adaptRecipeV2ToDraftV3(recipe: RecipeV2): RecipeV3 {
       computationMethod: null,
     },
     effort: {
-      prepMinutes: known(recipe.times.prepMinutes, [sourceEvidenceId]),
-      cookMinutes: known(recipe.times.cookMinutes, [sourceEvidenceId]),
+      prepMinutes: recipe.times.prepMinutes === null ? unknown<number>('Publisher did not report preparation time separately.') : known(recipe.times.prepMinutes, [sourceEvidenceId]),
+      cookMinutes: recipe.times.cookMinutes === null ? unknown<number>('Publisher did not report cooking time separately.') : known(recipe.times.cookMinutes, [sourceEvidenceId]),
       passiveMinutes: unknown<number>('Recipe v2 does not separate passive time.'),
       totalMinutes: known(recipe.times.totalMinutes, [sourceEvidenceId]),
       activeMinutes: unknown<number>('Recipe v2 does not provide a reviewed active-time total.'),

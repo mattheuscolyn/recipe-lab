@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { pilotRecipes } from './data/pilotCatalog'
+import { libraryRecipes as pilotRecipes } from './data/recipeLibrary'
 import { defaultScheduleDate, startOfWeek, weekDates } from './domain/mealPlan'
 import { emptyPersonalData, emptyPreference, PERSONAL_DATA_KEY } from './domain/personalData'
 import { PERSONAL_DATA_V3_KEY } from './domain/personalDataV3'
@@ -85,10 +85,10 @@ describe('Recipe Lab personal planning experience', () => {
 
     await user.click(screen.getByRole('button', { name: 'Review choices again' }))
     expect(screen.getByRole('heading', { name: pilotRecipes[0].title })).toBeInTheDocument()
-    expect(screen.getByLabelText('Discovery progress')).toHaveTextContent('25 left in this pass')
+    expect(screen.getByLabelText('Discovery progress')).toHaveTextContent(`${pilotRecipes.length} left in this pass`)
     await user.click(screen.getByRole('button', { name: 'Not now' }))
     expect(screen.getByRole('heading', { name: pilotRecipes[1].title })).toBeInTheDocument()
-    expect(screen.getByLabelText('Discovery progress')).toHaveTextContent('24 left in this pass')
+    expect(screen.getByLabelText('Discovery progress')).toHaveTextContent(`${pilotRecipes.length - 1} left in this pass`)
     await user.click(screen.getByRole('button', { name: 'Save for later' }))
     expect(screen.getByRole('heading', { name: pilotRecipes[2].title })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Interested/i }))
@@ -110,7 +110,7 @@ describe('Recipe Lab personal planning experience', () => {
     await user.click(screen.getByRole('button', { name: 'Review choices again' }))
     for (let index = 0; index < pilotRecipes.length - 1; index += 1) {
       expect(screen.getByRole('heading', { name: pilotRecipes[index].title })).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Save for later' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save for later' }))
     }
     const finalRecipe = pilotRecipes.at(-1)!
     expect(screen.getByRole('heading', { name: finalRecipe.title })).toBeInTheDocument()
@@ -160,7 +160,7 @@ describe('Recipe Lab personal planning experience', () => {
     const user = userEvent.setup()
     render(<App />)
     const card = screen.getByRole('article', { name: /Smoky Black Bean Soup.*Swipe/i })
-    expect(screen.getByRole('progressbar', { name: /0 of 25 recipes reviewed/i })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: new RegExp(`0 of ${pilotRecipes.length} recipes reviewed`, 'i') })).toBeInTheDocument()
     card.focus()
     await user.keyboard('{ArrowLeft}')
     await waitFor(() => expect(screen.getByRole('heading', { name: pilotRecipes[1].title })).toBeInTheDocument())

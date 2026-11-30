@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { canonicalIngredients, pilotRecipes } from "../data/pilotCatalog";
+import { libraryIngredients as canonicalIngredients, libraryRecipes as pilotRecipes } from "../data/recipeLibrary";
 import {
   activePersonalRecipes,
   addPrivateIngredient,
@@ -80,6 +80,7 @@ export function PersonalRecipeForm({
     Record<number, string>
   >({});
   const [libraryQuery, setLibraryQuery] = useState("");
+  const [visibleImports, setVisibleImports] = useState(24);
   const [message, setMessage] = useState<string | null>(null);
   const ingredientCatalog = personalIngredientCatalog(
     library,
@@ -283,7 +284,7 @@ export function PersonalRecipeForm({
   const recipes = activePersonalRecipes(library);
   const enabledIds = new Set(recipes.map(({ identity }) => identity.recipeId));
   const importedMatches = pilotRecipes.filter((recipe) =>
-    `${recipe.title} ${recipe.source.publisher} ${recipe.requirements.map(({ originalText }) => originalText).join(" ")}`
+    `${recipe.title} ${recipe.category} ${recipe.cuisine} ${recipe.tags.join(" ")} ${recipe.source.publisher} ${recipe.requirements.map(({ originalText }) => originalText).join(" ")}`
       .toLowerCase()
       .includes(libraryQuery.trim().toLowerCase()),
   );
@@ -461,7 +462,7 @@ export function PersonalRecipeForm({
           <div>
             <div>
               <p className="eyebrow">Your imported library</p>
-              <h3>Review and enable any of 25 recipes.</h3>
+              <h3>Review and enable any of {pilotRecipes.length} recipes.</h3>
               <p>
                 Existing source facts are prefilled. Confirm only portions,
                 timing, ingredient choices, and fresh meal roles; stored-meal
@@ -472,13 +473,13 @@ export function PersonalRecipeForm({
               Search imported recipes
               <input
                 value={libraryQuery}
-                onChange={(event) => setLibraryQuery(event.target.value)}
+                onChange={(event) => { setLibraryQuery(event.target.value); setVisibleImports(24); }}
                 placeholder="Recipe, publisher, or ingredient"
               />
             </label>
           </div>
           <div>
-            {importedMatches.map((recipe) => (
+            {importedMatches.slice(0, visibleImports).map((recipe) => (
               <article key={recipe.id}>
                 <div>
                   <span>{recipe.emoji}</span>
@@ -522,6 +523,8 @@ export function PersonalRecipeForm({
                 )}
               </article>
             ))}
+            {importedMatches.length > visibleImports ? <button type="button" onClick={() => setVisibleImports((count) => count + 24)}>Show more recipes</button> : null}
+            {!importedMatches.length ? <p>No imported recipes match this search.</p> : null}
           </div>
         </div>
         <p className="personal-catalog-note">
@@ -697,9 +700,10 @@ export function PersonalRecipeForm({
                 label.toLowerCase().includes(query),
               ),
           );
-          const options = matches.some(({ id }) => id === row.ingredientId)
-            ? matches
-            : [ingredient, ...matches];
+          const shown = matches.slice(0, 60);
+          const options = shown.some(({ id }) => id === row.ingredientId)
+            ? shown
+            : [ingredient, ...shown];
           return (
             <div className="personal-ingredient-row" key={index}>
               {row.originalText ? (

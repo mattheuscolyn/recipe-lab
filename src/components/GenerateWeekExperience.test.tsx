@@ -34,7 +34,7 @@ describe('Generate Week interactive preview', () => {
   it('lets the household review an imported source recipe without re-entering its planning facts', async () => {
     const user = userEvent.setup()
     render(<GenerateWeekExperience weekStart="2027-06-07" timeZone="America/Los_Angeles" pantry={[]} onWeekChange={() => undefined}/>)
-    expect(screen.getByRole('heading', { name: /Review and enable any of 25 recipes/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Review and enable any of \d+ recipes/i })).toBeInTheDocument()
     await user.type(screen.getByLabelText('Search imported recipes'), 'Simply Perfect Pancakes')
     expect(screen.getByText(/12 large pancakes/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Open original source/i })).toHaveAttribute('href', expect.stringContaining('kingarthurbaking.com'))

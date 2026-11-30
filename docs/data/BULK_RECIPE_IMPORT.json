@@ -1,0 +1,1925 @@
+{
+  "checkedAt": "2026-11-29",
+  "counts": {
+    "outside-meal-collection": 32,
+    "third-party-origin-or-rights": 126,
+    "ambiguous-yield-or-time": 2,
+    "outside-time-scope": 3,
+    "snapshot-facts-unverified": 19,
+    "imported": 128,
+    "too-many-unresolved-quantities": 122,
+    "ingredient-list-quality": 5,
+    "near-duplicate-style-cap": 7,
+    "duplicate": 1
+  },
+  "decisions": [
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/apple-berry-crisp.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/apple-nachos-peanut-butter-caramel-sauce.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/apple-pie-breakfast-bowl.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/apple-pie-oatmeal.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/apple-sandwiches.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/baked-cheese-stratas.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/baked-fish-chips.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/banana-walnut-loaf.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/bbq-chicken-drumsticks.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/beef-bean-burger.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/beef-fajitas-lime-sour-cream.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/berry-brunch-bake.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/black-bean-enchiladas.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cantaloupe-bocconcini-cheese-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/carrot-potato-pancakes.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cauliflower-bean-dip.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chicken-bean-quesadillas.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chicken-feta-sandwiches.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chicken-lima-bean-stew.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chicken-noodle-soup.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chickpea-carrot-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chickpea-meatballs-gnocchi-bake.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/classic-overnight-oats.html",
+      "reason": "ambiguous-yield-or-time"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/classic-poached-eggs.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cobb-salad-ranch-dressing.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/coleslaw.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/colourful-quinoa-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cornbread.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/corn-cakes-tomato-jam.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/corn-lentil-soup.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/couscous-egg-wraps.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/couscous-vegetables.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/creamy-clam-chowder.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/creamy-hummus.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/creamy-smoothie.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/crispy-chickpeas.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/crunchy-turkey-fingers-oven-fries.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cucumber-smash-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/curried-chickpea-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/curried-lentil-spinach-fritters.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/curried-vegetable-lentil-stew.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/curry-chicken-lettuce-wraps.html",
+      "reason": "ambiguous-yield-or-time"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/eggplant-lentil-curry.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/egg-wrap-vegetables.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/fish-herb-vegetable-packets.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/flatbread-pizza.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/flourless-yogurt-blender-muffins.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/french-toast-sticks-pineapple-orange-topping.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/fresh-avocado-bean-lettuce-wrap.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/fruit-leathers.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/fruit-skewers-maple-yogurt-dip.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/fruit-yogurt-granola-parfaits.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/grilled-flank-steak-bbq-veggies.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/honey-grilled-salmon-asparagus.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/lentil-bolognese.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/macaroni-cheese-vegetables.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/mapo-tofu-chicken.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/minestrone-soup.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/miso-ramen-soup-marinated-eggs.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/mixed-bean-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/moose-stew.html",
+      "reason": "outside-time-scope"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/muhammara-dip-red-bell-pepper-walnut.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/no-bake-toasted-oat-granola-bars.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/oat-pumpkin-no-bake-bites.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/open-face-egg-salad-sandwiches.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/orange-tofu-pockets.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/peach-roasted-chickpeas-halloumi-cheese-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/pho-beef-noodle-soup.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/pineapple-ginger-chicken.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/pork-apple-skillet-dinner.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/puff-bars.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/quinoa-vegetable-casserole.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/red-lentil-mushroom-soup.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/roasted-tomato-pepper-bean-soup.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/savoury-broccoli-cheese-muffins.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/savoury-pear-cheese-scones.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/slow-cooked-lasagna.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/slow-cooker-burrito-bowls.html",
+      "reason": "outside-time-scope"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/soba-noodles-tempeh.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/spaghetti-turkey-meatballs.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/spiced-butternut-squash-soup.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/spiced-tofu-lentils-turmeric-rice.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/spicy-vegetable-frittata.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/strawberry-pancakes.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/sweet-sour-grapes.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/sweet-zucchini-muffins.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tempeh-nuggets.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/toasted-barley-wild-rice-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tofu-berry-sheet-tart.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tofu-butternut-squash-pasta-shells.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tofu-masala-curry.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tofu-pasta-primavera.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tofu-rice-bowl.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tofu-vegetable-stir-fry.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tomato-ricotta-pasta.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/trout-roasted-vegetables-low-bush-cranberry-relish.html",
+      "reason": "outside-time-scope"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tuna-tomato-salad.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/turkey-chili.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/turkey-vegetable-pita.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/whitefish-burritos.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/whole-wheat-flour-tortillas.html",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/yogurt-bark-berries.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/zesty-bean-dip-baked-chips.html",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:%27Out_of_Salad_Dressing%27_Salad_Dressing",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Aj%C3%AD_de_Gallina_(Peruvian_Chili_Chicken)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Arroz_Negro_(Valencian_Squid_Rice)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Asparagus_with_Sesame_Seeds_and_Soy_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Au_Jus_Sandwich",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Beer_Batter",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bison_Loaf",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Black_Bean_Soup_with_Tomato-Tomatillo_Salsa",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Booyah_(Chicken_Vegetable_Stew)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bouillabaisse",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Breakfast_Sludge",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Carrot_Jollof_Rice",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_and_Andouille_Sausage_Gumbo",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Bacon_Broccoli_Alfredo_Spaghetti",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Barbecue_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Tikka_Masala",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chili_con_Bambi",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chinese_Chews_(Nut_and_Date_Bars)",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chip_Butty",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chukauni_(Nepalese_Potato_Salad)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Com_Chien_(Vietnamese_Fried_Rice)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Creamy_Mushroom_Pasta",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Crock_Pot_Potato_Soup",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Curry_Chicken_I",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Doubles_(Trinidadian_Bread_with_Curried_Chickpeas)",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Edikang_Ikong_Soup_I",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Fabes_con_Almejas_(Spanish_Beans_with_Clams)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Fish_and_Chips",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:French_Omelette",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Garlic_Shrimp_Scampi_Pasta",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Giant_Spaghetti-Stuffed_Meatball",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Groundnut_Butter_Soup",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Haggis",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Jamaican_Chicken_Fingers_with_Honey-Mustard_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Kashmiri_Pulao",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Kyselo_(Czech_Sourdough_Mushroom_Soup)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Lasagne_with_Red_and_White_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Manhattan_Clam_Chowder_I",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mapo_Tofu",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Matar_Paneer",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mediterranean_Beef_Stew",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Microwaved_Basmati_Rice",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ndamb%C3%A9_(Senegalese_Black-eyed_Pea_Stew)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Nigerian_Chicken_Pie",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Nigerian_Rice_and_Beans_Jollof",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ofe_Ugu_(Nigerian_Ugu_Soup)",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Paella_de_Marisco",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Paella_Roja",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pasta_and_Bean_Soup_(Pasta_e_Fagioli)",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pattaya_Fried_Rice",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Peanut_Curry_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ploughman%27s_Lunch",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ploughman%27s_Sandwich",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ponche_de_Cr%C3%A8me",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Rasmalai_(Indian_Cheese_and_Milk_Dessert)",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Rendang_(Indonesian_Beef_and_Coconut_Stew)",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ricotta_Lasagne",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Rigatoni_Pasta_with_Ricotta_in_Tomato_Cream_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Roast_Butternut,_Biltong_and_Brown_Rice_Salad",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Roast_Turkey_with_Stuffing",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Six_Layer_Casserole",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sour_Cream_Chili_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Southern_Clam_Chowder",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spaghetti_alla_Carbonara",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spaghetti_and_Meatballs",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spaghetti_Pie",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spaghetti_with_Bolognese_Meat_Sauce",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spaghetti_with_Clams",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spaghetti_with_Clams_in_White_Wine_Sauce",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spiced_Pumpkin_Soup",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spinach_Mushroom_Pesto_Spaghetti",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Stoofvlees_(Flemish_Beef_Stew)",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tofu_Chocolate_Mousse",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tomato_Basil_Sausage_Pasta",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tomato_Sauce_Piquante",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuna_Glop",
+      "reason": "outside-meal-collection"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Valencian-Inspired_Paella",
+      "reason": "third-party-origin-or-rights"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Venison_Bolognese_Sauce",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Wine-Roasted_Pork_Roast",
+      "reason": "snapshot-facts-unverified"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/baked-blueberry-banana-oatmeal.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/black-bean-corn-salad.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/blueberry-cornmeal-muffins.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/braised-lentils-greens.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cajun-lentil-soup.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/caprese-muffin-tin-frittatas.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/carrot-ginger-lentil-soup.html",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cheesy-broccoli-toast.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chicken-fried-rice.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chicken-spring-vegetable-soup.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chickpea-vegetable-curry.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/chocolate-berry-overnight-oats.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/cornmeal-porridge-fruit-preserve.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/egg-veggie-scramble.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/fried-wild-rice.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/fruit-salad.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/ginger-scallion-noodles.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/hot-sweet-curried-squash.html",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/kale-chickpea-curry.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/lentil-nuggets.html",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/moroccan-stew-harira.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/mujadarrah-lentils-onions-rice.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/multigrain-congee-shiitake-ginger-scallion.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/mushroom-soup.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/mushroom-tagine.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/okroshka-cold-summer-soup.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/sesame-greens.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/shakshouka-poached-eggs.html",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/simple-breakfast-soup.html",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/smoked-fish-white-hominy-corn-soup.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/sweet-potato-curry.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/three-sisters-soup-corn-bean-squash.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/three-sisters-tacos.html",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/tuna-salad-wraps.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/turkey-lentil-shepherds-pie.html",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/turkey-stir-fry.html",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/whitefish-tacos.html",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide/eating-support/kitchen/recipes/zaatar-chicken-sheet-pan-dinner.html",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:20-Minute_Beef_Stroganoff",
+      "reason": "imported",
+      "unresolved": 6
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Adult_Macaroni_and_Cheese",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Agnolotti_Pasta_Soup_(Agnolotti_in_Brodo)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:American_Potato_Salad_I",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Apricot_Chicken_Salad",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Asian-Inspired_Chicken_Salad",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Asparagus_Soup",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bacon_Cheese_Omelet",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Baingan_Bartha_(South_Indian_Eggplant_with_Coconut_and_Chili)_I",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Baked_Penne",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Baked_Ziti",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Banana_Chip_Muffins",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bangers_and_Mash",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Barbecue_Fried_Rice",
+      "reason": "ingredient-list-quality"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Basic_Lasagna",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:BBQ_Pork_Fried_Rice",
+      "reason": "ingredient-list-quality"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bean_and_Bacon_Bake",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bean_and_Green_Chili_Soup",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bean_Soup_(Vegetarian)",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Beef_and_Barley_Stew",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Beef_Stew_II",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bell_Pepper_Chili",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Bhuna_Khichuri_(Bengali_Rice_and_Lentils)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Black_Bean_Soup_and_Salsa_Verde",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Black-Peppered_Chicken_Spaghetti",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:BLT_Sandwich",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Brown_Rice_with_Ground_Turkey",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Burmese_Pork_Curry",
+      "reason": "imported",
+      "unresolved": 5
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Buttermilk_Curry_Soup_(Kadi_Pakora)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:California_Curry_Chicken",
+      "reason": "ingredient-list-quality"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Callaloo_(Caribbean_Stewed_Greens)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Carrot_and_Raisin_Salad",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Carrot_Salad",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Cazuela_Gallega_(Egg,_Ham,_and_Cheese_Casserole)",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chanterelle_Goulash",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chapati",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Cheesy_Chicken_Pasta",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_and_Corn_Empanadas",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Curry",
+      "reason": "ingredient-list-quality"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Fried_Rice",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Parmigiana",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Pot_Pie_I",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Quesadilla",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Soup_II",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Tikka",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Vindaloo",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_%C3%A0_la_King",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken-fried_Steak",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chickpea_Omelette",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chili_Oil",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chocolate_Chip_Peanut_Butter_Toast",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chocolate_Chocolate_Chip_Muffins",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chunky_Cran_Apple_Bran_Muffins",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Chuu_Chee_Fish",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Coleslaw_I",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Corn_and_Shrimp_Chowder",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Corn_Chowder_I",
+      "reason": "imported",
+      "unresolved": 5
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Coronation_Chicken",
+      "reason": "imported",
+      "unresolved": 6
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Crab_and_Corn_Salad",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Crab_Fried_Rice",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Cucumber_Sprout_Sandwich",
+      "reason": "imported",
+      "unresolved": 5
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Curried_Rice",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Curry_Chicken_II",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Curry_Fried_Rice",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Deep_Fried_Chickpea_Dough_Curry_Snacks_(Pakoda)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Deluxe_Burgers",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Dinuguan_(Pork_Blood_Stew)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Dovga_(Azerbaijani_Yogurt_Soup)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Duck_Fried_Rice",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Easy_Wedding_Soup",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Egg_Pie",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Egg_Rice",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Egg_with_Cabbage_and_Turkish_Sausage",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:English_Breakfast",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Focaccia_with_Onion_Marmalade,_Blue_Cheese,_and_Walnuts",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Four_in_One_Pizza",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Friar%27s_Omelette",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Fried_Eggs",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Fried_Rice_(Vegetarian)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Gado-gado_(Indonesian_Salad_with_Peanut_Sauce)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Galician_Garbanzo_Soup",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Gambas_al_Ajillo_(Garlic_Shrimp)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Garlic_Parmesan_Pasta",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Garlic_Pork_Chops_with_Black_Mushrooms",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Garlic,_Tomato_and_Cheddar_Sandwich",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ghanaian_Peanut_Soup_(Nkatenkwan)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Green_Bean_Casserole_with_Pimento",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Grilled_Peanut_Butter_Sandwiches",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Grilled_Vegetable_Sandwich",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Hamburger_Deluxe",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Hamburger_Fried_Rice",
+      "reason": "near-duplicate-style-cap"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Hamburger_Skillet_Dinner",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Herbed_Tomato_Soup",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Honey_Apple_Glazed_Pork",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Honey-Peppered_Salmon",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Hoppin_John",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Italian_Meatballs",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Italian_Rice_with_Wild_Mushrooms",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Jersey_Breakfast_Dog",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Keralan_Vegetable_Stew",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Latino_Scramble",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Le_Tourin_(Garlic_Soup)",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Lemon_Chicken_Pasta",
+      "reason": "imported",
+      "unresolved": 6
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Linguine_Primavera_Mediterranean",
+      "reason": "imported",
+      "unresolved": 5
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Lomo_Saltado_(Peruvian_Steak_Stir-fry)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Macaroni_Pie",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Malai_Mixed_Vegetable_Curry",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Malvani_Chicken_Curry",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mango_and_Yellow_Split_Pea_Curry",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Manx_Smoked_Salmon",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mbongo_Tchobi_(Cameroonian_Black_Stew)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Meatloaf_IV",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mediterranean_Green_Chicken",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mexican_Tomato_Soup",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Microwaved_Artichoke",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Middle_Eastern_Meatballs",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Milk_Toast_I",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mohingha_(Burmese_Fish_Noodle_Soup)",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Murghi_Korma_(Chicken_Korma)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mushroom_Fried_Rice",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Mushroom_Soup",
+      "reason": "duplicate"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:New_England_Clam_Chowder",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Nigerian_Egg_Stew",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Oat_Porridge",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Oatmeal_Muffins",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Omelette_of_Breadcrumbs",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Paella_Valenciana",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pan-Fried_White_Brined_Cheese_(Saganaki)",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Paneer_Butter_Masala",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pasta,_Meat_and_Cheese_Casserole_(Mostaccioli)",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Peach_and_Tomato_Gazpacho",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Peanut_Butter_and_Jelly_Sandwich",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Peanut_Butter_Sandwich",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Peanut_Chicken_Stir-Fry",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Penne_alla_Casa_(Penne_in_Creamy_Tomato_Sauce)",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pennsylvania_Pot_Pie",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Peruvian_Molded_Rice_(Arroz_Tapado)",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pineapple_Fried_Rice",
+      "reason": "near-duplicate-style-cap"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pizza_Omelet",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pollo_Del_Fungo_(Chicken_with_Mushrooms)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Pork_Aachi",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Portable_Eggs_Benedict",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Potage_Parmentier",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Potato_and_Leek_Soup",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Potato_and_Sausage_Casserole_(Papa_Turmada)",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Potato_Stew",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Potato-Chickpea_Curry",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Prawn_Curry",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Puliyodarai_(South_Indian_Tamarind_Rice)",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Quiche",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Quick_and_Easy_Beef_Stroganoff",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Quorn_Pitta",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Reuben_Sandwich",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Rice_Water_Porridge",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Rice_with_Black_Beans_(Arroz_con_Frijoles_Negros)",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Risotto_II",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Roast_Beef",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Ros%C3%B3%C5%82_(Polish_Meat_Soup)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Salade_Frisee",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Salmon_Spaghetti",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Salted_Fish_Fried_Rice",
+      "reason": "near-duplicate-style-cap"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sausage_and_Tortellini_Soup",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sayur_Asem_(Indonesian_Tamarind_Vegetable_Soup)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Seafood_Fried_Rice",
+      "reason": "near-duplicate-style-cap"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Shrimp_Scampi_Angel_Hair_Pasta_with_Lemon_and_Pine_Nuts",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Simple_Italian_Sausage_Spaghetti_Dinner",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Simple_Spaghetti",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Skillet_Lasagna",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sloppy_Joes",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Smoking_Shrimp_Creole",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Snails_with_Garlic_Butter_(Escargots_%C3%A0_la_Bourguignonne)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Southwest_Pasta",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Southwestern_Black_Beans_and_Rice",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Southwestern_Scramble",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spaghetti_Bake",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spanish_Potato_Omelette",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spicy_Chicken_Casserole",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spicy_Chickpea_Soup",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spicy_Fried_Rice",
+      "reason": "near-duplicate-style-cap"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spicy_Miso_Udon",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Spicy_Tomato_Soup",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Split_Peas_(Cooked)",
+      "reason": "ingredient-list-quality"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sriracha_Oatmeal_and_Lentils",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Steamed_Pork_With_Mustard_Greens",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Steamed_Salmon",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Stir_Fried_Seafood_with_Noodles",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Stuffed_Kabocha_Squash",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Summer_Rolls",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Superkanja_(Gambian_Okra_Stew)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Swedish_Cabbage_Soup_(K%C3%A5lsoppa)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sweet_Southern_Chicken_Salad",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sylheti_Beef_Curry",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sylheti_Biryani",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sylheti_Fried_Rice",
+      "reason": "near-duplicate-style-cap"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Sylheti_Tangy_Curry",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Taco_Casserole",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tater_Tot_Casserole",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Three_Bean_Confetti_Salad",
+      "reason": "imported",
+      "unresolved": 0
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Three_Sisters_Soup",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tofu_Bacon_(Vegan)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tofu_Scramble_I",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tom_Yum_Gai",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tomato_Pasta",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tomato_Pasta_with_Bacon,_Onions,_and_Cheese",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Traditional_Beef_Stroganoff",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Traditional_Pilau_Rice",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuna_Casserole",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuna_Curry",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuna_Fried_Rice",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuna_Melt_Fishcakes",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuna_Noodle_Casserole",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuna_Rice_Casserole",
+      "reason": "imported",
+      "unresolved": 1
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Turkish_Dolma_Pilav",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuscan_Mushroom_Risotto",
+      "reason": "imported",
+      "unresolved": 4
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Tuscan_Soup_(Meatless)",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Vegetable_Salad",
+      "reason": "imported",
+      "unresolved": 2
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Vichyssoise_(Chilled_Potato_Leek_Soup)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:White_Bean_Soup_with_Basil,_Rosemary,_and_Garlic_Croutons",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Yellow_Split_Pea_Soup",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Yerushalmi_Kugel_(Sweet_Noodle_Casserole)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Yeung_Chow_Fried_Rice",
+      "reason": "near-duplicate-style-cap"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Zereshk_Palau_(Iranian_Rice_with_Barberries)_I",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Zucchini_Pasta_Bake",
+      "reason": "imported",
+      "unresolved": 3
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Zupa_Og%C3%B3rkowa_(Polish_Cucumber_Soup)",
+      "reason": "too-many-unresolved-quantities"
+    },
+    {
+      "url": "https://en.wikibooks.org/wiki/Cookbook:Zuppa_Toscana",
+      "reason": "too-many-unresolved-quantities"
+    }
+  ]
+}
