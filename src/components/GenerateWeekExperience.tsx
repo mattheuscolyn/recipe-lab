@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { canonicalIngredients } from "../data/pilotCatalog";
+import { libraryIngredients as canonicalIngredients } from "../data/recipeLibrary";
 import {
   buildGenerateWeekPreviewRequest,
   generateWeekConfigurationFingerprint,

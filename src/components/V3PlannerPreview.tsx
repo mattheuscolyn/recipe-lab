@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { canonicalIngredients } from "../data/pilotCatalog";
+import { libraryIngredients as canonicalIngredients } from "../data/recipeLibrary";
 import { activePersonalRecipes, inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
 import { requestSavedWeekEdit, type SavedWeekEdit } from "../domain/savedWeekEdits";
 import { generateWeekDraftAsync } from "../domain/generateWeekDraftAsync";

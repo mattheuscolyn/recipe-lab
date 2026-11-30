@@ -341,7 +341,16 @@ function classifyPlanningError(message: string, candidate: GeneratorCandidate): 
 }
 
 export function evaluateCandidateFeasibility(requestInput: PlanningRequest, candidateInput: GeneratorCandidate): CandidateFeasibility {
+  return createCandidateFeasibilityEvaluator(requestInput)(candidateInput)
+}
+
+/** Validate the immutable planning snapshot once for a batch of candidate probes. */
+export function createCandidateFeasibilityEvaluator(requestInput: PlanningRequest) {
   const request = planningRequestSchema.parse(requestInput)
+  return (candidateInput: GeneratorCandidate) => evaluateValidatedCandidate(request, candidateInput)
+}
+
+function evaluateValidatedCandidate(request: PlanningRequest, candidateInput: GeneratorCandidate): CandidateFeasibility {
   const candidate = generatorCandidateSchema.parse(candidateInput)
   const reasons: RejectedReason[] = []
   const explanations: CandidateFeasibility['explanations'] = []

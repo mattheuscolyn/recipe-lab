@@ -1,5 +1,5 @@
 import type { CandidateFeasibility, GeneratorCandidate, PlanningRequest } from './generatorV3'
-import { evaluateCandidateFeasibility, generatorCandidateSchema } from './generatorV3'
+import { createCandidateFeasibilityEvaluator, generatorCandidateSchema } from './generatorV3'
 import type { RecipeV3 } from './recipeV3'
 
 export type CandidateRoutePattern = 'fresh' | 'dedicated-prep' | 'prior-meal-leftovers'
@@ -112,23 +112,35 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
   const request = requestInput
   const options = { ...DEFAULTS, ...inputOptions }
   const routes: EnumeratedCandidateRoute[] = []
+  const evaluate = createCandidateFeasibilityEvaluator(request)
   const requirements = request.mealRequirements.filter((requirement) => requirement.status !== 'skipped' && requirement.requestedPortions > 0)
 
   const add = (routeId: string, pattern: CandidateRoutePattern, value: GeneratorCandidate) => {
     if (routes.length >= options.maxRoutes) return
-    routes.push({ routeId, pattern, candidate: value, feasibility: evaluateCandidateFeasibility(request, value) })
+    routes.push({ routeId, pattern, candidate: value, feasibility: evaluate(value) })
   }
 
-  for (const requirement of requirements) {
-    if (!requirement.intendedAt) continue
-    for (const recipe of request.recipeSnapshot.filter((item) => matchingRole(item, requirement.meal, false))) {
+  // Spend the fresh route budget across dates so a large catalog cannot starve the end of the week.
+  const freshPools = requirements.flatMap((requirement) => {
+    if (!requirement.intendedAt) return []
+    const lock = request.lockedChoices.find(({ mealRequirementId }) => mealRequirementId === requirement.mealRequirementId)
+    const recipes = request.recipeSnapshot.filter((item) => matchingRole(item, requirement.meal, false))
+    if (lock) recipes.sort((left, right) => Number(right.identity.recipeId === lock.recipeId) - Number(left.identity.recipeId === lock.recipeId))
+    return [{ requirement, intendedAt: requirement.intendedAt, recipes }]
+  })
+  const poolDepth = Math.max(0, ...freshPools.map(({ recipes }) => recipes.length))
+  for (let index = 0; index < poolDepth && routes.length < options.maxRoutes; index += 1) {
+    for (const { requirement, intendedAt, recipes } of freshPools) {
+      if (routes.length >= options.maxRoutes) break
+      const recipe = recipes[index]
+      if (!recipe) continue
       const allocations = [{ mealRequirementId: requirement.mealRequirementId, mealPortions: requirement.requestedPortions, service: 'fresh' as const }]
       for (const multiplier of viableMultipliers(recipe, allocations)) {
         const suffix = sanitize(`${requirement.mealRequirementId}-${recipe.identity.slug}-fresh-x-${multiplier}`)
         const value = candidate(recipe, {
           candidateId: `candidate-${suffix}`,
           strategy: 'meal-time-cook',
-          cookingStartsAt: freshStart(recipe, requirement.intendedAt),
+          cookingStartsAt: freshStart(recipe, intendedAt),
           storageStartsAt: null,
           batchMultiplier: multiplier,
           allocations,
@@ -142,6 +154,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
   }
 
   for (const meal of ['breakfast', 'lunch'] as const) {
+    if (routes.length >= options.maxRoutes) break
     const mealRequirements = requirements.filter((requirement) => requirement.meal === meal && requirement.intendedAt).sort((left, right) => left.intendedAt!.localeCompare(right.intendedAt!))
     for (const recipe of request.recipeSnapshot.filter((item) => matchingRole(item, meal, true))) {
       for (const group of storedGroups(mealRequirements, options.maxStoredMealsPerBatch)) {
@@ -176,6 +189,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
   const dinners = requirements.filter(({ meal, intendedAt }) => meal === 'dinner' && intendedAt).sort((left, right) => left.intendedAt!.localeCompare(right.intendedAt!))
   const lunches = requirements.filter(({ meal, intendedAt }) => meal === 'lunch' && intendedAt).sort((left, right) => left.intendedAt!.localeCompare(right.intendedAt!))
   for (const dinner of dinners) {
+    if (routes.length >= options.maxRoutes) break
     const laterLunches = lunches.filter((lunch) => lunch.intendedAt! > dinner.intendedAt!).slice(0, options.maxStoredMealsPerBatch)
     for (const recipe of request.recipeSnapshot.filter(({ mealRoles }) => mealRoles.primary.includes('dinner'))) {
       const assessment = assessmentFor(request, recipe, 'refrigerated-leftover')
