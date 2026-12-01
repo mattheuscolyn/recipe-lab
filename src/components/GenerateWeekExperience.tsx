@@ -225,7 +225,7 @@ export function GenerateWeekExperience({
         const nextConfiguration = configuration(nextOverrides);
         // Start new current and future drafts from available time. Saved edits
         // and historical drafts retain their original scheduling windows.
-        const earliestCookingStart = !acceptedPlan && !result && nextConfiguration.historyAsOf &&
+        const earliestCookingStart = !acceptedPlan && nextConfiguration.historyAsOf &&
             shiftIsoDate(weekStart, 6) >= nextConfiguration.historyAsOf
           ? new Date().toISOString()
           : undefined;
