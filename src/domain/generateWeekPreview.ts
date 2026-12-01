@@ -73,13 +73,12 @@ export function previewCatalog(mode: GenerateWeekMode, personalRecipes: RecipeV3
   const applied = applyRecipeApprovalManifest(reviewedRecipeCatalogV3, recipeApprovalManifestV3)
   const productionRecipes = applied.activeRecipes.filter(({ review, source }) => review.readiness.recommendationReady && source.rights.factualMetadataUse === 'approved')
   const eligiblePersonalRecipes = personalRecipes.filter(({ review }) => review.readiness.recommendationReady)
-  const privateIds = new Set(eligiblePersonalRecipes.map(({ identity }) => identity.recipeId))
-  const recipes = [...productionRecipes.filter(({ identity }) => !privateIds.has(identity.recipeId)), ...eligiblePersonalRecipes]
+  const recipes = eligiblePersonalRecipes
   const revisionKeys = new Set(recipes.map(({ identity }) => `${identity.recipeId}:${identity.revisionId}`))
   return {
     recipes,
     assessments: reviewedRecipeServiceAssessments.filter((assessment) => revisionKeys.has(`${assessment.recipeId}:${assessment.recipeRevisionId}`)),
-    label: 'Authorized real catalog',
+    label: 'Your curated planning collection',
     productionEligibleCount: productionRecipes.length,
     personalEligibleCount: eligiblePersonalRecipes.length,
   }

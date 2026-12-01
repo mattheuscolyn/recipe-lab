@@ -1,3 +1,4 @@
+import { recipeSourceUrl, sourceNutritionSchema } from './recipeUrlImport'
 import { z } from "zod";
 import {
   canonicalIngredientSchema,
@@ -26,6 +27,8 @@ export const personalRecipeInputSchema = z
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(500),
     sourceUrl: z.url().nullable().default(null),
+    reportedNutrition: sourceNutritionSchema.optional(),
+    reportedTimes: z.object({ prepMinutes: z.number().int().nonnegative().nullable(), cookMinutes: z.number().int().nonnegative().nullable(), totalMinutes: z.number().int().nonnegative().nullable() }).optional(),
     notes: z.string().trim().max(2000).default(""),
     storageNotes: z.string().trim().max(1000).default(""),
     emoji: z.string().trim().min(1).max(8),
@@ -52,6 +55,9 @@ export const personalRecipeInputSchema = z
     updatedAt: z.iso.datetime(),
   })
   .superRefine((input, context) => {
+    if (input.reportedNutrition && (!input.sourceUrl || !Object.keys(input.reportedNutrition).length)) {
+      context.addIssue({ code: 'custom', path: ['reportedNutrition'], message: 'Source nutrition requires values and a linked recipe with confirmed per-serving basis.' })
+    }
     if (input.totalMinutes < input.activeMinutes)
       context.addIssue({
         code: "custom",
@@ -340,6 +346,26 @@ export function buildPersonalRecipeRevision(
       reviewerNote: `Household-provided facts; not independently verified by Recipe Lab.${input.notes ? ` Household note: ${input.notes}` : ""}`,
     },
   ];
+  if (input.sourceUrl && input.reportedNutrition) {
+    const nutritionId = `${evidenceId}-nutrition`;
+    base.source.evidence.push({
+      evidenceId: nutritionId, kind: 'publisher-nutrition-panel',
+      sourceUrl: recipeSourceUrl(input.sourceUrl).href, capturedAt: input.updatedAt,
+      sourceLabel: 'Publisher nutrition per serving, transcribed and basis confirmed by household',
+      confidence: 'reported', reviewerNote: null,
+    });
+    const metric = (key: keyof NonNullable<PersonalRecipeInput['reportedNutrition']>) => {
+      const value = input.reportedNutrition?.[key];
+      return value === undefined
+        ? { value: null, confidence: 'unknown' as const, evidenceIds: [], unknownReason: 'Not reported for this serving basis.' }
+        : { value, confidence: 'reported' as const, evidenceIds: [nutritionId], unknownReason: null };
+    };
+    base.nutrition = {
+      status: 'publisher-reported', basis: 'source-serving', servingsInBasis: 1,
+      caloriesKcal: metric('caloriesKcal'), macros: { proteinG: metric('proteinG'), carbohydrateG: metric('carbohydrateG'), fatG: metric('fatG'), fiberG: metric('fiberG') },
+      includes: [], excludes: [], computationMethod: null,
+    };
+  }
   base.output.sourceYield.evidenceIds = [evidenceId];
   base.output.sourceServing = {
     servingsPerRecipe: input.servings,

@@ -1,8 +1,9 @@
+import { appStorage } from '../cloud/storage'
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { emptyPersonalData, loadPersonalData, savePersonalData, type IngredientVariantCatalog, type PersonalData, type StorageLike } from '../domain/personalData'
 
 function browserStorage(): Storage | null {
-  try { return typeof window === 'undefined' ? null : window.localStorage } catch { return null }
+  try { return typeof window === 'undefined' ? null : appStorage() } catch { return null }
 }
 
 export type PersistenceResult = { persisted: boolean; error: string | null }

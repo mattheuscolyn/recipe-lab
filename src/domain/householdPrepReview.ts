@@ -1,3 +1,4 @@
+import { appStorage } from '../cloud/storage'
 import { z } from 'zod'
 import { officeServiceAssessmentSchema, type OfficeServiceAssessment } from './generatorV3'
 import { recipeV3Schema, type RecipeV3 } from './recipeV3'
@@ -28,13 +29,13 @@ export function recipeContainsRice(recipe: Pick<RecipeV3, 'identity' | 'requirem
 }
 
 export function loadPrepReviews(): PrepReview[] {
-  try { return prepReviewSchema.array().parse(JSON.parse(window.localStorage.getItem(key) ?? '[]')) } catch { return [] }
+  try { return prepReviewSchema.array().parse(JSON.parse(appStorage().getItem(key) ?? '[]')) } catch { return [] }
 }
 
 export function savePrepReviews(reviews: PrepReview[]) {
   const parsed = prepReviewSchema.array().parse(reviews)
   const revisions = new Set(parsed.map(({ recipeId, revisionId }) => `${recipeId}:${revisionId}`))
-  window.localStorage.setItem(key, JSON.stringify([...loadPrepReviews().filter(({ recipeId, revisionId }) => !revisions.has(`${recipeId}:${revisionId}`)), ...parsed]))
+  appStorage().setItem(key, JSON.stringify([...loadPrepReviews().filter(({ recipeId, revisionId }) => !revisions.has(`${recipeId}:${revisionId}`)), ...parsed]))
 }
 
 /** Overlay exact private revisions. Public source records and fresh-use revisions stay immutable. */

@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { RecipeNotes } from './RecipeNotes';
+import { isInPlanningCollection, setRecipeInCollection } from '../domain/recipeNotes';
+import { fetchRecipeSource, parseRecipeSource, recipeSourceUrl, sourceNutritionFields, type SourceNutrition } from '../domain/recipeUrlImport';
+import { appStorage, usingCloudStorage } from '../cloud/storage'
+import { useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients, libraryRecipes as pilotRecipes } from "../data/recipeLibrary";
 import {
   activePersonalRecipes,
@@ -70,9 +74,16 @@ export function PersonalRecipeForm({
   const [notes, setNotes] = useState("");
   const [storageNotes, setStorageNotes] = useState("");
   const [emoji, setEmoji] = useState("🍽️");
-  const [servings, setServings] = useState(2);
-  const [activeMinutes, setActiveMinutes] = useState(20);
-  const [totalMinutes, setTotalMinutes] = useState(30);
+  const [servings, setServings] = useState(0);
+  const [activeMinutes, setActiveMinutes] = useState<number | null>(null);
+  const [totalMinutes, setTotalMinutes] = useState(0);
+  const [inPlan, setInPlan] = useState(false);
+  const [sourceJson, setSourceJson] = useState("");
+  const [nutrients, setNutrients] = useState<SourceNutrition>({});
+  const [nutritionConfirmed, setNutritionConfirmed] = useState(false);
+  const [reportedTimes, setReportedTimes] = useState<{ prepMinutes: number | null; cookMinutes: number | null; totalMinutes: number | null }>();
+  const [readingSource, setReadingSource] = useState(false);
+  const sourceAttempt = useRef(0);
   const [roles, setRoles] = useState<MealKind[]>(["dinner"]);
   const [ingredients, setIngredients] = useState<Row[]>([newRow()]);
   const [confirmed, setConfirmed] = useState(false);
@@ -103,6 +114,13 @@ export function PersonalRecipeForm({
     });
   };
   const reset = () => {
+    sourceAttempt.current += 1;
+    setReadingSource(false);
+    setSourceJson("");
+    setReportedTimes(undefined);
+    setNutrients({});
+    setNutritionConfirmed(false);
+    setInPlan(false);
     setImportedId(null);
     setEditingId(null);
     setTitle("");
@@ -111,9 +129,9 @@ export function PersonalRecipeForm({
     setNotes("");
     setStorageNotes("");
     setEmoji("🍽️");
-    setServings(2);
-    setActiveMinutes(20);
-    setTotalMinutes(30);
+    setServings(0);
+    setActiveMinutes(null);
+    setTotalMinutes(0);
     setRoles(["dinner"]);
     setIngredients([newRow()]);
     setConfirmed(false);
@@ -128,6 +146,10 @@ export function PersonalRecipeForm({
       ({ recipe }) => recipe.identity.revisionId === record.activeRevisionId,
     )!.input;
     setEditingId(personalRecipeId);
+    setInPlan(isInPlanningCollection(personalRecipeId));
+    setReportedTimes(active.reportedTimes);
+    setNutrients(active.reportedNutrition ?? {});
+    setNutritionConfirmed(Boolean(active.reportedNutrition));
     setTitle(active.title);
     setDescription(active.description);
     setSourceUrl(active.sourceUrl ?? "");
@@ -156,6 +178,10 @@ export function PersonalRecipeForm({
     );
     setEditingId(null);
     setImportedId(recipeId);
+    setInPlan(true);
+    setNutrients({});
+    setNutritionConfirmed(false);
+    setReportedTimes(undefined);
     setTitle(input.title);
     setDescription(input.description);
     setSourceUrl(input.sourceUrl ?? "");
@@ -189,7 +215,7 @@ export function PersonalRecipeForm({
   };
   const save = () => {
     try {
-      const storage = window.localStorage;
+      const storage = appStorage();
       const now = new Date().toISOString();
       const existing = editingId
         ? library.recipes.find(
@@ -200,11 +226,14 @@ export function PersonalRecipeForm({
         ({ recipe }) =>
           recipe.identity.revisionId === existing.activeRevisionId,
       )?.input;
+      if (activeMinutes === null) throw new Error("Enter your hands-on time after reviewing the source.");
+      const personalRecipeId = editingId ?? importedId ?? crypto.randomUUID();
+      const referenceUrl = importedSource?.source.url ?? (sourceUrl.trim() ? recipeSourceUrl(sourceUrl.trim()).href : null);
       const next = savePersonalRecipeRevision(
         storage,
         library,
         {
-          personalRecipeId: editingId ?? importedId ?? crypto.randomUUID(),
+          personalRecipeId,
           revision: existing
             ? Math.max(
                 ...existing.revisions.map(({ input }) => input.revision),
@@ -212,7 +241,9 @@ export function PersonalRecipeForm({
             : 1,
           title,
           description,
-          sourceUrl: importedSource?.source.url ?? (sourceUrl.trim() || null),
+          sourceUrl: referenceUrl,
+          ...(nutritionConfirmed ? { reportedNutrition: nutrients } : {}),
+          ...(reportedTimes ? { reportedTimes } : {}),
           notes,
           storageNotes,
           emoji,
@@ -230,9 +261,10 @@ export function PersonalRecipeForm({
         },
         ingredientCatalog,
       );
+      setRecipeInCollection(personalRecipeId, inPlan, storage);
       onSaved(next);
       setMessage(
-        `${title} ${editingId ? "has a new immutable revision" : "is available for fresh private planning"}. Storage and leftovers remain unavailable; generated drafts were invalidated.`,
+        `${title} ${editingId ? "has a new immutable revision" : inPlan ? "was added to your planning collection" : "was saved in your library"}. Storage and leftovers remain unavailable; generated drafts were invalidated.`,
       );
       reset();
       setOpen(false);
@@ -248,7 +280,7 @@ export function PersonalRecipeForm({
   const remove = (personalRecipeId: string) => {
     try {
       const next = removePersonalRecipe(
-        window.localStorage,
+        appStorage(),
         library,
         personalRecipeId,
       );
@@ -267,7 +299,7 @@ export function PersonalRecipeForm({
     if (!file) return;
     try {
       const next = importPersonalRecipeLibrary(
-        window.localStorage,
+        appStorage(),
         library,
         await file.text(),
       );
@@ -299,14 +331,14 @@ export function PersonalRecipeForm({
           .slice(0, 45) || "custom";
       const id = `ingredient-private-${slug}-${suffix}`;
       const variantId = `variant-private-${slug}-${suffix}`;
-      const next = addPrivateIngredient(window.localStorage, library, {
+      const next = addPrivateIngredient(appStorage(), library, {
         id,
         variantId,
         name,
         unit: ingredients[index].unit,
       });
       onSaved(next);
-      updateRow(index, { ingredientId: id, variantId, originalText: name });
+      updateRow(index, { ingredientId: id, variantId });
       setIngredientQueries((current) => ({ ...current, [index]: "" }));
       setMessage(
         `${name} was added as a private ingredient. Recipe Lab will consolidate exact compatible units and flag other conversions.`,
@@ -320,11 +352,46 @@ export function PersonalRecipeForm({
     }
   };
 
+  const readSource = async (pasted: boolean) => {
+    const attempt = ++sourceAttempt.current;
+    setReadingSource(true);
+    try {
+      const url = recipeSourceUrl(sourceUrl.trim());
+      const archived = !pasted && pilotRecipes.find(({ source }) => {
+        const original = new URL(source.url);
+        return original.origin === url.origin && original.pathname.replace(/\/$/, "") === url.pathname.replace(/\/$/, "");
+      });
+      if (archived) {
+        if (library.recipes.some(({ personalRecipeId }) => personalRecipeId === archived.id)) startEdit(archived.id);
+        else { startImportedReview(archived.id); setInPlan(false); }
+        return;
+      }
+      const source = pasted ? parseRecipeSource(sourceJson, ingredientCatalog) : await fetchRecipeSource(url.href, ingredientCatalog);
+      if (attempt !== sourceAttempt.current) return;
+      if (source.title) setTitle(source.title);
+      if (!description.trim()) setDescription(`Recipe linked from ${url.hostname}.`);
+      setServings(source.servings ?? 0);
+      setTotalMinutes(source.totalMinutes ?? 0);
+      setActiveMinutes(null);
+      setNutrients(source.nutrition);
+      setNutritionConfirmed(false);
+      setReportedTimes({ prepMinutes: source.prepMinutes, cookMinutes: source.cookMinutes, totalMinutes: source.totalMinutes });
+      setIngredients(source.ingredients.length ? source.ingredients : [{ ...newRow(), ingredientId: "", variantId: "", amount: null }]);
+      setIngredientQueries(Object.fromEntries(source.ingredients.flatMap((row, index) => row.ingredientId ? [] : [[index, row.ingredientName]])));
+      setConfirmed(false);
+      setMessage("Source facts loaded. Check missing times, portions, ingredient choices, and the nutrition basis before saving.");
+    } catch (error) {
+      if (attempt === sourceAttempt.current) setMessage(error instanceof TypeError ? "The source could not be read in this browser. Keep the link and paste permitted structured data or fill the editor." : error instanceof Error ? error.message : "Could not read source data.");
+    } finally {
+      if (attempt === sourceAttempt.current) setReadingSource(false);
+    }
+  };
+
   if (!open)
     return (
       <section className="personal-recipe-entry">
         <div>
-          <p className="eyebrow">My Recipes · private to this browser</p>
+          <p className="eyebrow">My Recipes · curated collection</p>
           <h3>
             {recipes.length
               ? `${recipes.length} personal recipe${recipes.length === 1 ? "" : "s"}`
@@ -402,7 +469,7 @@ export function PersonalRecipeForm({
                       <small>
                         {recipe.mealRoles.primary.join(" · ")} ·{" "}
                         {record.revisions.length} revision
-                        {record.revisions.length === 1 ? "" : "s"} · fresh only
+                        {record.revisions.length === 1 ? "" : "s"} · {isInPlanningCollection(record.personalRecipeId) ? "In planning collection" : "Library only"}
                       </small>
                     </div>
                   </div>
@@ -413,6 +480,8 @@ export function PersonalRecipeForm({
                     >
                       Edit
                     </button>
+                    {!recipe.source.canonicalUrl.includes('.invalid/') ? <a href={recipe.source.canonicalUrl} target="_blank" rel="noreferrer">Open original source</a> : null}
+                    <RecipeNotes recipeId={record.personalRecipeId} onSave={() => onSaved({ ...library })}/>
                     <details>
                       <summary>History</summary>
                       <ol>
@@ -458,7 +527,7 @@ export function PersonalRecipeForm({
             })}
           </div>
         ) : null}
-        <div className="imported-recipe-browser">
+        <details className="imported-recipe-browser"><summary>Browse the imported recipe archive</summary>
           <div>
             <div>
               <p className="eyebrow">Your imported library</p>
@@ -526,9 +595,9 @@ export function PersonalRecipeForm({
             {importedMatches.length > visibleImports ? <button type="button" onClick={() => setVisibleImports((count) => count + 24)}>Show more recipes</button> : null}
             {!importedMatches.length ? <p>No imported recipes match this search.</p> : null}
           </div>
-        </div>
+        </details>
         <p className="personal-catalog-note">
-          Private ingredients stay in this browser. Exact compatible units
+          Private ingredients stay in your workspace. Exact compatible units
           consolidate; uncertain conversions remain visible for review.
         </p>
         {message ? <p role="status">{message}</p> : null}
@@ -542,7 +611,7 @@ export function PersonalRecipeForm({
     >
       <div className="personal-form-heading">
         <div>
-          <p className="eyebrow">Stored only in this browser</p>
+          <p className="eyebrow">{usingCloudStorage() ? "Saved in this kitchen" : "Saved in this browser"}</p>
           <h3 id="personal-recipe-title">
             {editingId ? "Edit personal recipe" : importedSource ? "Review imported recipe" : "Add a personal recipe"}
           </h3>
@@ -558,7 +627,7 @@ export function PersonalRecipeForm({
         </button>
       </div>
       <p className="personal-boundary">
-        Stored only in this browser.{" "}
+
         {editingId
           ? "Saving creates a new revision."
           : "Recipe Lab will use the facts you confirm for fresh planning."}{" "}
@@ -568,6 +637,25 @@ export function PersonalRecipeForm({
         <a href={importedSource.source.url} target="_blank" rel="noreferrer">Open {importedSource.source.publisher} recipe ↗</a>
         {" · Source yield: "}{importedSource.yield.source.label}. {importedSource.yield.planningServings.assumption} Review the hands-on estimate, which starts at the full recipe time.
       </p> : null}
+      <div className="cycle-fields recipe-url-fields">
+        <label>Recipe source URL <input type="url" value={sourceUrl} readOnly={Boolean(importedSource)} placeholder="https://…" onChange={(event) => {
+          sourceAttempt.current += 1;
+          setReadingSource(false);
+          setSourceUrl(event.target.value);
+          setNutritionConfirmed(false);
+          setReportedTimes(undefined);
+          setNutrients({});
+        }}/></label>
+        {!editingId && !importedSource ? <>
+          <button type="button" disabled={!sourceUrl.trim() || readingSource} onClick={() => void readSource(false)}>{readingSource ? "Reading recipe…" : "Prefill from source URL"}</button>
+          <details>
+            <summary>Paste permitted Recipe structured data</summary>
+            <label>Recipe JSON-LD<textarea maxLength={1_000_000} value={sourceJson} onChange={(event) => setSourceJson(event.target.value)}/></label>
+            <button type="button" disabled={!sourceUrl.trim() || !sourceJson.trim() || readingSource} onClick={() => void readSource(true)}>Prefill from pasted data</button>
+          </details>
+        </> : null}
+      </div>
+      {reportedTimes ? <p>Publisher timing · Prep {reportedTimes.prepMinutes ?? "unknown"} · Cooking {reportedTimes.cookMinutes ?? "unknown"} · Total {reportedTimes.totalMinutes ?? "unknown"} minutes. Enter your hands-on time separately.</p> : null}
       <div className="personal-basics">
         <label>
           Recipe name
@@ -598,9 +686,9 @@ export function PersonalRecipeForm({
           <input
             type="number"
             min="1"
-            value={servings}
+            value={servings || ""}
             onChange={(event) =>
-              setServings(Math.max(1, Number(event.target.value)))
+              setServings(Number(event.target.value))
             }
           />
         </label>
@@ -609,9 +697,9 @@ export function PersonalRecipeForm({
           <input
             type="number"
             min="0"
-            value={activeMinutes}
+            value={activeMinutes ?? ""}
             onChange={(event) =>
-              setActiveMinutes(Math.max(0, Number(event.target.value)))
+              setActiveMinutes(event.target.value === "" ? null : Math.max(0, Number(event.target.value)))
             }
           />
         </label>
@@ -620,24 +708,26 @@ export function PersonalRecipeForm({
           <input
             type="number"
             min="1"
-            value={totalMinutes}
+            value={totalMinutes || ""}
             onChange={(event) =>
-              setTotalMinutes(Math.max(1, Number(event.target.value)))
+              setTotalMinutes(Number(event.target.value))
             }
           />
         </label>
       </div>
+      {sourceUrl.trim() ? <details className="cycle-fields">
+        <summary>Publisher nutrition per serving</summary>
+        {(Object.entries(sourceNutritionFields) as [keyof SourceNutrition, string][]).map(([field, label]) => <label key={field}>{label}
+          <input type="number" min="0" step="any" value={nutrients[field] ?? ""} onChange={(event) => {
+            const next = { ...nutrients };
+            if (event.target.value === "") delete next[field];
+            else next[field] = Number(event.target.value);
+            setNutrients(next);
+          }}/>
+        </label>)}
+        <label className="check-label"><input type="checkbox" disabled={!Object.keys(nutrients).length} checked={nutritionConfirmed} onChange={(event) => setNutritionConfirmed(event.target.checked)}/> I verified these are publisher values per serving</label>
+      </details> : null}
       <div className="personal-notes">
-        <label>
-          Source or reference URL <span>optional</span>
-          <input
-            type="url"
-            value={sourceUrl}
-            readOnly={Boolean(importedSource)}
-            placeholder="https://…"
-            onChange={(event) => setSourceUrl(event.target.value)}
-          />
-        </label>
         <label>
           Recipe notes <span>optional</span>
           <textarea
@@ -690,7 +780,7 @@ export function PersonalRecipeForm({
         {ingredients.map((row, index) => {
           const ingredient = ingredientCatalog.find(
             ({ id }) => id === row.ingredientId,
-          )!;
+          );
           const query = ingredientQueries[index]?.trim().toLowerCase() ?? "";
           const matches = ingredientCatalog.filter(
             (item) =>
@@ -701,7 +791,7 @@ export function PersonalRecipeForm({
               ),
           );
           const shown = matches.slice(0, 60);
-          const options = shown.some(({ id }) => id === row.ingredientId)
+          const options = !ingredient || shown.some(({ id }) => id === row.ingredientId)
             ? shown
             : [ingredient, ...shown];
           return (
@@ -738,6 +828,7 @@ export function PersonalRecipeForm({
                     }));
                   }}
                 >
+                  {!ingredient ? <option value="">Choose a normalized ingredient</option> : null}
                   {options.map((item) => (
                     <option value={item.id} key={item.id}>
                       {item.displayName}
@@ -754,7 +845,8 @@ export function PersonalRecipeForm({
                     updateRow(index, { variantId: event.target.value })
                   }
                 >
-                  {ingredient.variants.map((variant) => (
+                  {!ingredient ? <option value="">Select ingredient first</option> : null}
+                  {ingredient?.variants.map((variant) => (
                     <option value={variant.id} key={variant.id}>
                       {variant.label}
                     </option>
@@ -816,7 +908,7 @@ export function PersonalRecipeForm({
               >
                 Remove
               </button>
-              {query && matches.length === 0 ? (
+              {query && (!ingredient || matches.length === 0) ? (
                 <small>
                   No normalized match.{" "}
                   <button
@@ -836,6 +928,7 @@ export function PersonalRecipeForm({
         })}
       </div>
       <div className="personal-confirmations">
+        <label className="check-label"><input type="checkbox" checked={inPlan} onChange={(event) => setInPlan(event.target.checked)}/> Include in my active planning collection</label>
         <label>
           <input
             type="checkbox"
@@ -844,12 +937,9 @@ export function PersonalRecipeForm({
           />
           <span>
             <strong>
-              I checked the portions, time, selected ingredients, and meal roles
-              for my private planner.
+              I reviewed the source, portions, time, selected ingredients, and meal roles.
             </strong>{" "}
-            This is not a copyright permission. It enables fresh planning only;
-            storage, reheating, freezing, and leftovers are not automatically
-            approved.
+            Enable fresh planning separately. Use a prep review for storage, reheating, and leftovers.
           </span>
         </label>
       </div>
@@ -876,7 +966,8 @@ export function PersonalRecipeForm({
             !description.trim() ||
             !roles.length ||
             !confirmed ||
-            totalMinutes < activeMinutes
+            !servings || !totalMinutes || activeMinutes === null || totalMinutes < activeMinutes ||
+            ingredients.some(({ ingredientId, variantId }) => !ingredientId || !variantId)
           }
           onClick={save}
         >
