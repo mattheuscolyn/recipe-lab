@@ -474,3 +474,6 @@
 
 .app-shell .ingredient-browse-control { width: fit-content; }
 .app-shell .personal-ingredient-row > label:has(input[aria-label$="preparation"]) { grid-column: 1 / -1; }
+
+.app-shell .initial-prep-fields { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem .75rem; min-width: 0; }
+.app-shell .initial-prep-fields .field-hint { flex-basis: 100%; margin: 0; }

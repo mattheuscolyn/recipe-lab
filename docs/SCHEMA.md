@@ -48,3 +48,14 @@ evidence for the exact planning value and sizes each batch against its allocatio
 Dedicated prep windows must fit the scaled elapsed time and use a conservative
 storage start, including any passive time. Unallocated source servings are shown
 separately from meals on the calendar.
+
+New household drafts can accept a dated prep window in the planner's time zone.
+This is a draft input, so it needs no migration of saved weeks or household
+settings. Breakfast windows are created for requested breakfasts. Lunch prep
+uses the options available ahead of service. Variety, repeated cooking and
+unallocated output affect ranking while full meal coverage remains first.
+
+Reviewed yolks and explicitly beaten eggs can be measured for fractional batches
+when other whole-item requirements still fit. Cooking keeps the scaled amount.
+Grocery demand rounds the eggs to crack per batch before package pricing.
+Checkout subtotals preserve observed, sample and other recorded price amounts.

@@ -308,6 +308,29 @@ function ratingScore(request: PlanningRequest, recipeId: string) {
   return rating == null ? 0 : [-30_000, -12_000, 0, 4_000, 8_000][rating - 1]
 }
 
+function practicalMealPenalty(routes: RealizedRoute[], requirements: Map<string, PlanningRequest['mealRequirements'][number]>) {
+  const lunches = new Map<string, string>()
+  const dinners = new Map<string, string>()
+  const cooked = routes.filter(({ batch }) => batch !== null)
+  for (const route of routes) {
+    for (const { mealRequirementId } of route.allocations) {
+      const meal = requirements.get(mealRequirementId)!
+      if (meal.meal === 'lunch') lunches.set(meal.date, route.recipeId)
+      if (meal.meal === 'dinner') dinners.set(meal.date, route.recipeId)
+    }
+  }
+  const sameDay = [...lunches].filter(([date, recipe]) => dinners.get(date) === recipe).length
+  // Walk the requested lunch slots, including any that are still unassigned.
+  const lunchDates = [...requirements.values()].filter(({ meal, status }) => meal === 'lunch' && status !== 'skipped').map(({ date }) => date).sort()
+  const longRepeats = lunchDates.filter((date, index) => {
+    const recipe = lunches.get(date)
+    return recipe && index >= 2 && lunches.get(lunchDates[index - 1]) === recipe && lunches.get(lunchDates[index - 2]) === recipe
+  }).length
+  const repeatBatches = cooked.length - new Set(cooked.map(({ recipeId }) => recipeId)).size
+  const surplus = cooked.reduce((total, route) => total + route.remainder, 0)
+  return sameDay * 24_000 + longRepeats * 13_000 + repeatBatches * 8_000 + cooked.length * 1_400 + surplus * 3_000
+}
+
 function planScore(request: PlanningRequest, routes: RealizedRoute[], recent: Set<string>, basketPenalty = 0): z.infer<typeof scoreSchema> {
   const recipeById = new Map(request.recipeSnapshot.map((recipe) => [recipe.identity.recipeId, recipe]))
   const requirementById = new Map(request.mealRequirements.map((requirement) => [requirement.mealRequirementId, requirement]))
@@ -340,7 +363,8 @@ function planScore(request: PlanningRequest, routes: RealizedRoute[], recent: Se
   // A batch receives one recency penalty, even when it intentionally feeds multiple meals.
   const householdScore = routes.reduce((sum, route) => sum + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0), 0)
   const prepAdvantage = request.practicalPrep ? routes.reduce((sum, route) => sum + (route.cookingWindowId === 'cooking-window-sunday-prep' ? 500 * route.allocations.length : route.pattern === 'dedicated-prep' ? -500 : 0) + (route.pattern === 'prior-meal-leftovers' ? 600 : 0), 0) : 0
-  const total = coveredRequirements * 100_000 + distinctDinners * 10_000 + preferredMealCount * 2_000 + likedMealCount * 2_000 - dislikedMealCount * 50_000 - dinnerRepeatCount * 1_000 - consecutiveDinnerRepeatCount * 4_000 - breakfastRepeatCount * 25 - activeCookingMinutes * 5 + pantryMatchedRequirementCount * 10 + useSoon * 400 - plannedRemainder * 20 + householdScore + prepAdvantage - basketPenalty
+  const practicalPenalty = request.practicalPrep ? practicalMealPenalty(routes, requirementById) : 0
+  const total = coveredRequirements * 100_000 + distinctDinners * 10_000 + preferredMealCount * 2_000 + likedMealCount * 2_000 - dislikedMealCount * 50_000 - dinnerRepeatCount * 1_000 - consecutiveDinnerRepeatCount * 4_000 - breakfastRepeatCount * 25 - activeCookingMinutes * 5 + pantryMatchedRequirementCount * 10 + useSoon * 400 - plannedRemainder * 20 + householdScore + prepAdvantage - practicalPenalty - basketPenalty
   return { total, coveredRequirements, distinctDinners, preferredMealCount, likedMealCount, dislikedMealCount, dinnerRepeatCount, consecutiveDinnerRepeatCount, breakfastRepeatCount, activeCookingMinutes, pantryMatchedRequirementCount, plannedRemainder }
 }
 
@@ -385,12 +409,18 @@ function routeOrderingScore(request: PlanningRequest, route: RealizedRoute, stat
   const inventoryReuse = route.pattern === 'prepared-inventory' ? 30_000 : 0
   const recipe = request.pantry.length ? request.recipeSnapshot.find(({ identity }) => identity.recipeId === route.recipeId && identity.revisionId === route.recipeRevisionId) : undefined
   const useSoon = recipe ? pantryReuse(request, route, recipe).useSoon : 0
-  return route.allocations.length * 100_000 + variety + acceptance + batchReuse + inventoryReuse + useSoon * 400 - dislike - route.activeMinutes * 5 - route.remainder * 20 + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0)
+  const practicalPenalty = request.practicalPrep
+    ? practicalMealPenalty([...state.routes, route], requirements) - practicalMealPenalty(state.routes, requirements)
+    : 0
+  const coverageWeight = request.practicalPrep ? 16_000 : 100_000
+  return route.allocations.length * coverageWeight + variety + acceptance + batchReuse + inventoryReuse - practicalPenalty + useSoon * 400 - dislike - route.activeMinutes * 5 - route.remainder * 20 + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0)
 }
 
 function requirementOrder(request: PlanningRequest) {
   const rank = { dinner: 0, breakfast: 1, lunch: 2 }
-  return request.mealRequirements.filter(({ status }) => status !== 'skipped').sort((left, right) => Number(right.lock.locked) - Number(left.lock.locked) || rank[left.meal] - rank[right.meal] || left.date.localeCompare(right.date) || left.mealRequirementId.localeCompare(right.mealRequirementId))
+  const firstLunch = request.practicalPrep ? request.mealRequirements.filter(({ status, meal }) => status !== 'skipped' && meal === 'lunch').sort((a, b) => a.date.localeCompare(b.date))[0] : null
+  return request.mealRequirements.filter(({ status }) => status !== 'skipped').sort((left, right) => Number(right.lock.locked) - Number(left.lock.locked)
+    || Number(right === firstLunch) - Number(left === firstLunch) || rank[left.meal] - rank[right.meal] || left.date.localeCompare(right.date) || left.mealRequirementId.localeCompare(right.mealRequirementId))
 }
 
 function selectedRouteExplanation(request: PlanningRequest, route: RealizedRoute): string[] {
@@ -441,7 +471,7 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
   let completeSolutionLimitReached = false
   let backtrackCount = 0
 
-  const visit = (state: SearchState) => {
+  const visit = (state: SearchState, solutionLimit = options.maxCompleteSolutions) => {
     if (nodesVisited >= options.maxSearchNodes) { exhausted = true; return }
     nodesVisited += 1
     const score = planScore(request, state.routes, recent)
@@ -467,14 +497,19 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
       for (const choice of choices) choice.ordering -= basketPenalty([...state.routes, choice.route])
       choices.sort((left, right) => right.ordering - left.ordering || left.route.routeId.localeCompare(right.route.routeId))
     }
+    // A household draft should compare different opening batches within the
+    // same search budget instead of spending it on permutations of the last meal.
+    const opening = state.covered.size === 0 && request.practicalPrep && choices.length > 1
+    const solutionsPerOpening = opening ? Math.ceil(options.maxCompleteSolutions / choices.length) : null
     for (const { route } of choices) {
       const covered = new Set(state.covered)
       route.allocations.forEach(({ mealRequirementId }) => covered.add(mealRequirementId))
-      visit({ routes: [...state.routes, route], covered })
-      if (completeSolutionLimitReached || nodesVisited >= options.maxSearchNodes) return
+      const branchLimit = solutionsPerOpening ? Math.min(solutionLimit, completeSolutionsEvaluated + solutionsPerOpening) : solutionLimit
+      visit({ routes: [...state.routes, route], covered }, branchLimit)
+      if (completeSolutionLimitReached || completeSolutionsEvaluated >= solutionLimit || nodesVisited >= options.maxSearchNodes) return
       backtrackCount += 1
     }
-    visit({ routes: state.routes, covered: new Set([...state.covered, next.mealRequirementId]) })
+    visit({ routes: state.routes, covered: new Set([...state.covered, next.mealRequirementId]) }, solutionLimit)
   }
   visit({ routes: [], covered: new Set() })
   if (nodesVisited >= options.maxSearchNodes) exhausted = true

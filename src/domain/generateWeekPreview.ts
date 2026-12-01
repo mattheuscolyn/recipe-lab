@@ -1,12 +1,18 @@
 import { planningRequestSchema, type PlanningRequest } from './generatorV3'
 import type { PantryAvailability } from './planningGroceryV3'
 import type { RecipeV3 } from './recipeV3'
+import { z } from 'zod'
 import type { LocalPrice } from './basketPricing'
 
 export type GenerateWeekMode = 'demo' | 'real'
 export type MealKind = 'breakfast' | 'lunch' | 'dinner'
 export type HouseholdVote = 'like' | 'dislike' | 'unknown'
 export type MealOverride = { skipped?: boolean; portions?: number; lockedRecipeId?: string | null; avoidRecipeIds?: string[] }
+
+export const initialPrepWindowSchema = z.object({
+  date: z.iso.date(), start: z.iso.time({ precision: -1 }), end: z.iso.time({ precision: -1 }),
+}).refine(({ start, end }) => start < end, { message: 'Prep needs an end time after its start.' })
+export type InitialPrepWindow = z.infer<typeof initialPrepWindowSchema>
 
 export type GenerateWeekPreviewConfiguration = {
   weekStart: string
@@ -15,6 +21,7 @@ export type GenerateWeekPreviewConfiguration = {
   includedMeals: Record<MealKind, boolean>
   portions: Record<MealKind, number>
   sundayPrep: boolean
+  initialPrepWindow?: InitialPrepWindow
   maxDinnerActiveMinutes: number
   officeLunches: boolean
   cookLunchAtHome?: boolean
@@ -65,6 +72,13 @@ export function localDateTimeToIso(date: string, time: string, timeZone: string)
 const mealTime: Record<MealKind, string> = { breakfast: '08:00', lunch: '12:00', dinner: '19:00' }
 const keyFor = (date: string, meal: MealKind) => `${date}-${meal}`
 
+export function suggestedMealSide(recipe: RecipeV3): string | null {
+  const main = new Set(recipe.requirements.filter(({ optional }) => !optional).map(({ canonicalIngredientId }) => canonicalIngredientId))
+  if (main.has('ingredient-tofu') && ![...main].some((id) => /(?:rice|noodle|orzo|potato|bread)$/.test(id))) return 'a whole-grain roll or steamed vegetables'
+  if (main.has('ingredient-black-beans') && /\bsoup\b/i.test(recipe.identity.title)) return 'whole-grain toast or a green salad'
+  return null
+}
+
 export function previewCatalog(mode: GenerateWeekMode, personalRecipes: RecipeV3[] = []) {
   const recipes = personalRecipes.filter(({ review }) => review.readiness.recommendationReady)
   return { recipes, label: mode === 'demo' ? 'Fixture planning collection' : 'Your planning collection', personalEligibleCount: recipes.length }
@@ -100,10 +114,17 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
       lock: { locked, reason: locked ? 'Locked in the interactive draft preview.' : null },
     }
   }))
+  const initialPrep = configuration.initialPrepWindow && initialPrepWindowSchema.parse(configuration.initialPrepWindow)
   const cookingWindows = [
-    ...(configuration.sundayPrep ? [{ cookingWindowId: 'cooking-window-sunday-prep', start: localDateTimeToIso(shiftIsoDate(configuration.weekStart, -1), '09:00', configuration.timeZone), end: localDateTimeToIso(shiftIsoDate(configuration.weekStart, -1), '15:00', configuration.timeZone), maxActiveMinutes: 90 }] : []),
+    ...(initialPrep ? [{
+      cookingWindowId: 'cooking-window-initial-prep',
+      start: localDateTimeToIso(initialPrep.date, initialPrep.start, configuration.timeZone),
+      end: localDateTimeToIso(initialPrep.date, initialPrep.end, configuration.timeZone), maxActiveMinutes: 90,
+    }] : []),
+    ...(configuration.sundayPrep && !initialPrep ? [{ cookingWindowId: 'cooking-window-sunday-prep', start: localDateTimeToIso(shiftIsoDate(configuration.weekStart, -1), '09:00', configuration.timeZone), end: localDateTimeToIso(shiftIsoDate(configuration.weekStart, -1), '15:00', configuration.timeZone), maxActiveMinutes: 90 }] : []),
     ...dates.flatMap((date) => [
-      { cookingWindowId: `cooking-window-${date}-breakfast`, start: localDateTimeToIso(date, '06:30', configuration.timeZone), end: localDateTimeToIso(date, '08:00', configuration.timeZone), maxActiveMinutes: 25 },
+      ...(configuration.mode === 'demo' || mealRequirements.some((meal) => meal.date === date && meal.meal === 'breakfast' && meal.status !== 'skipped')
+        ? [{ cookingWindowId: `cooking-window-${date}-breakfast`, start: localDateTimeToIso(date, '06:30', configuration.timeZone), end: localDateTimeToIso(date, '08:00', configuration.timeZone), maxActiveMinutes: 25 }] : []),
       ...(cookLunchAtHome ? [{ cookingWindowId: `cooking-window-${date}-lunch`, start: localDateTimeToIso(date, '11:00', configuration.timeZone), end: localDateTimeToIso(date, '12:00', configuration.timeZone), maxActiveMinutes: 30 }] : []),
       ...(configuration.mode === 'demo' || !configuration.officeLunches ? [{ cookingWindowId: `cooking-window-${date}-prep`, start: localDateTimeToIso(date, '14:00', configuration.timeZone), end: localDateTimeToIso(date, '17:00', configuration.timeZone), maxActiveMinutes: 60 }] : []),
       { cookingWindowId: `cooking-window-${date}-dinner`, start: localDateTimeToIso(date, '17:00', configuration.timeZone), end: localDateTimeToIso(date, '19:00', configuration.timeZone), maxActiveMinutes: configuration.maxDinnerActiveMinutes },

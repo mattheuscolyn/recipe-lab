@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { libraryIngredients } from '../data/ingredientCatalog'
+import { buildBatchGroceryDemand } from './planningGroceryV3'
+import { createBasketPricer } from './basketPricing'
 import { pilotRecipes } from '../data/pilotCatalog'
 import { adaptRecipeV2ToDraftV3 } from './recipeV3Migration'
 import type { RecipeV3 } from './recipeV3'
@@ -14,6 +17,7 @@ import {
   discardPreparedFood,
   mealAllocationSchema,
   mealRequirementSchema,
+  measuredEggUse,
   planCookingBatch,
   replaceMealAllocation,
   reservePreparedFood,
@@ -364,4 +368,27 @@ describe('planning edits and invariants', () => {
     expect(batchSchema.safeParse({}).success).toBe(false)
     expect(mealRequirementSchema.safeParse({ ...meal('valid', '2026-11-16', 'dinner', 1), status: 'skipped' }).success).toBe(false)
   })
+})
+
+
+it('measures fractional yolks to cook and rounds the basket to whole eggs', () => {
+  const recipe = reviewedRecipe({ allowedMultipliers: [1, 2] })
+  recipe.output.scaling.policy = 'linear-reviewed'
+  recipe.output.sourceYield.amount = 6
+  const original = recipe.requirements[0]
+  const egg = { ...original, canonicalIngredientId: 'ingredient-egg', variantId: 'variant-egg-large',
+    originalText: '5 egg yolks', scaling: 'whole-item' as const, confidence: 'reviewed' as const,
+    selectedPlanningQuantity: { ...original.selectedPlanningQuantity!, amount: 5, unit: 'item' as const } }
+  recipe.requirements = [egg]
+  const input = { batchId: 'batch-egg-test', groceryDemandId: 'grocery-demand-egg-test', multiplier: 1 / 3 }
+  const batch = planCookingBatch(recipe, input)
+  expect(batch.plannedOutput.amount).toBe(2)
+  expect(measuredEggUse(egg, batch.multiplier)).toMatchObject({ amount: expect.closeTo(5 / 3), eggsToCrack: 2, yolks: true })
+  const demand = buildBatchGroceryDemand({ batches: [batch], recipes: [recipe], ingredients: libraryIngredients, scope: 'outstanding' })
+  expect(demand.lines).toMatchObject([{ total: 2, unresolved: false }])
+  const price = { ingredientId: 'ingredient-egg', variantId: 'variant-egg-large', amount: 12, unit: 'item' as const, dollars: 5, perishable: true }
+  expect(createBasketPricer(libraryIngredients, [{ ...price, source: 'sample' }])(demand).checkoutBySource).toEqual({ sample: 5, observed: 0, imported: 0 })
+  expect(createBasketPricer(libraryIngredients, [{ ...price, source: 'observed' }])(demand).checkoutBySource).toEqual({ sample: 0, observed: 5, imported: 0 })
+  egg.originalText = '5 whole hard-boiled eggs'
+  expect(() => planCookingBatch(recipe, input)).toThrow(/not approved/)
 })

@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { PlanningRequest } from '../domain/generatorV3'
 import type { WeekDraft } from '../domain/weekGeneratorV3'
 import { STORAGE_GUIDANCE, FROZEN_GUIDANCE } from '../domain/householdPrepReview'
-import { formatKitchenQuantity } from '../domain/units'
+import { measuredEggUse } from '../domain/planningV3'
+import { formatAmount, formatKitchenQuantity } from '../domain/units'
 
 const storageKey = 'recipe-lab.prep-checklist.v1'
 const readChecked = (): string[] => {
@@ -43,17 +44,23 @@ export function PrepChecklist({ request, draft }: { request: PlanningRequest; dr
       const batch = draft.batches.find(({ batchId }) => batchId === event?.batchId)
       const meals = draft.meals.filter(({ routeId }) => routeId === route.routeId)
       const remainder = batch ? batch.plannedOutput.amount - draft.allocations.filter(({ source }) => source.kind === 'planned-batch' && source.batchId === batch.batchId).reduce((sum, { amount }) => sum + amount.amount, 0) : 0
+      const measuredEggs = batch ? recipe?.requirements.flatMap((requirement) => {
+        if (requirement.optional && !route.ingredientSelections.some((selection) => selection.requirementId === requirement.requirementId && selection.selection === 'primary')) return []
+        const use = measuredEggUse(requirement, batch.multiplier)
+        return use ? [{ ...use, id: requirement.requirementId }] : []
+      }) ?? [] : []
       const stored = meals.filter(({ service }) => service === 'refrigerated-leftover' || service === 'frozen-leftover')
       const assessment = request.serviceAssessments.find((item) => item.recipeRevisionId === route.recipeRevisionId)
       const taskId = `${route.routeId}:${route.recipeRevisionId}:${route.cookingStartsAt}:${batch?.multiplier}:${meals.map(({ date, meal, requestedPortions, service }) => `${date}:${meal}:${requestedPortions}:${service}`).join('|')}`
       return <details key={route.routeId} open={route.pattern === 'dedicated-prep' && weekDay.format(new Date(route.cookingStartsAt!)) === 'Sunday' || undefined}>
         <summary>{time.format(new Date(route.cookingStartsAt!))} · {recipe?.identity.title} · {route.activeMinutes} min hands-on</summary>
-        {checkbox(taskId, `Cook ${recipe?.identity.title ?? 'batch'}${batch ? ` · ${batch.multiplier}× recipe · ${batch.plannedOutput.amount} ${batch.plannedOutput.kind.replaceAll('-', ' ')} output` : ''}`)}
+        {checkbox(taskId, `Cook ${recipe?.identity.title ?? 'batch'}${batch ? ` · ${formatAmount(batch.multiplier)}× recipe · ${batch.plannedOutput.amount} ${batch.plannedOutput.kind.replaceAll('-', ' ')} output` : ''}`)}
         {route.expectedReadyAt ? <p>Plan to finish {time.format(new Date(route.expectedReadyAt))}.</p> : null}
         <ul>{meals.map((meal) => <li key={meal.mealRequirementId}>
           {meal.date} {meal.meal} · {meal.requestedPortions} portions · {meal.service === 'fresh' ? 'Serve fresh' : meal.service === 'frozen-leftover' ? 'Freeze for this meal; keep frozen in transit and at work until reheating directly from frozen' : 'Refrigerate promptly and use for this meal'}
           {meal.service !== 'fresh' && assessment?.assembly.value && assessment.assembly.value !== 'none' ? ' · Finish assembly at serving' : ''}
         </li>)}</ul>
+        {measuredEggs.map(({ id, yolks, amount, eggsToCrack }) => <p key={id}>Crack {eggsToCrack} eggs. Beat {yolks ? 'the yolks' : 'the eggs'} together and measure out {Number((100 * amount / eggsToCrack).toFixed(1))}% of the mixture ({formatAmount(amount)} {yolks ? 'yolks' : 'eggs'}). The shopping list rounds up to {eggsToCrack} whole eggs.</p>)}
         {remainder > 1e-9 && <p>{Number(remainder.toFixed(2))} source servings left unallocated. {recipe?.suitability.storageModes.length ? "Follow the reviewed handling instructions if keeping them." : "Storage has not been reviewed for this recipe."}</p>}
         {stored.length ? <>
           <p>Portion into shallow containers promptly. Keep refrigerated at 40°F or colder, or freeze at 0°F for portions labeled frozen. Keep cold during transport. If reheating, check for 165°F throughout.</p>

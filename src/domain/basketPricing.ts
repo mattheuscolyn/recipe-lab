@@ -217,6 +217,7 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
   return (demand: BatchGroceryDemand) => {
     let beforePantry = 0
     let checkout = 0
+    const checkoutBySource = { observed: 0, sample: 0, imported: 0 }
     let proportionalCost = 0
     let priced = 0
     let perishableRemainderValue = 0
@@ -240,6 +241,7 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
         proportionalCost += net.estimatedConsumptionCost
         beforePantry += gross.estimatedCheckoutCost
         checkout += net.estimatedCheckoutCost
+        checkoutBySource[price.source ?? 'imported'] += net.estimatedCheckoutCost
         const unused = net.unused.amount
         if (unused > 0.0001) {
           leftovers.push({ name: line.name, amount: unused, unit: line.unit, perishable: price.perishable })
@@ -250,6 +252,6 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
         unknownItems.push({ name: line.name, variant: line.variant, reason: 'Package yield needs review' })
       }
     }
-    return { beforePantry, checkout, proportionalCost, priced, unpriced, unknownItems, leftovers, perishableRemainderValue }
+    return { beforePantry, checkout, checkoutBySource, proportionalCost, priced, unpriced, unknownItems, leftovers, perishableRemainderValue }
   }
 }
