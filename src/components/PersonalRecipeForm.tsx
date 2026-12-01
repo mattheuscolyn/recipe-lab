@@ -1,5 +1,5 @@
 import { isSelectableIngredient, suspiciousIngredientName } from '../domain/ingredientNames'
-import { ingredientForVariant } from '../domain/units'
+import { convertQuantity, ingredientForVariant } from '../domain/units'
 import { ActionMenu } from './ActionMenu';
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { readRecipePhoto, saveRecipePhoto, uploadRecipePhoto } from '../cloud/recipePhotos';
@@ -207,6 +207,14 @@ export function PersonalRecipeForm({
           recipe.identity.revisionId === existing.activeRevisionId,
       )?.input;
       if (activeMinutes === null) throw new Error("Enter your hands-on time after reviewing the source.");
+      ingredients.forEach((row, index) => {
+        if (row.amount === null) return;
+        const ingredient = ingredientCatalog.find(({ id }) => id === row.ingredientId);
+        if (!ingredient) return;
+        const basis = ingredientForVariant(ingredient, row.variantId);
+        try { convertQuantity({ amount: row.amount, unit: row.unit }, basis.baseUnit, basis); }
+        catch { throw new Error(`Ingredient ${index + 1}: choose a form compatible with ${row.unit}, or leave the amount unresolved.`); }
+      });
       const personalRecipeId = editingId ?? crypto.randomUUID();
       const referenceUrl = sourceUrl.trim() ? recipeSourceUrl(sourceUrl.trim()).href : null;
       const existingPhoto = readRecipePhoto(personalRecipeId, storage);
