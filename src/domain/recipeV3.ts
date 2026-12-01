@@ -273,6 +273,11 @@ const recipeV3StructureSchema = z.object({
     }),
     planningGuidance: z.object({
       defaultMealPortions: positiveFinite.nullable(),
+      reviewedSourceYield: z.object({
+        amount: positiveFinite,
+        confidence: z.enum(['reported', 'reviewed']),
+        evidenceIds: z.array(id('evidence')).min(1),
+      }).optional(),
       sourceServingsPerMealPortion: sourcedSchema(positiveFinite).nullable(),
       adequacyNote: nullableText('Adequacy note', 500),
       sideSuggestionRefs: z.array(z.string().min(1).max(160)),
@@ -364,6 +369,7 @@ const allEvidenceIds = (recipe: RecipeV3): string[] => {
     ...recipe.output.sourceServing.evidenceIds,
     ...(recipe.output.sourceServing.servingSize?.evidenceIds ?? []),
     ...(recipe.output.discreteItem?.evidenceIds ?? []),
+    ...(recipe.output.planningGuidance.reviewedSourceYield?.evidenceIds ?? []),
     ...(recipe.output.planningGuidance.sourceServingsPerMealPortion?.evidenceIds ?? []),
     ...recipe.components.flatMap(({ evidenceIds }) => evidenceIds),
     ...recipe.requirements.flatMap((requirement) => [
@@ -445,6 +451,15 @@ export const recipeV3Schema = recipeV3StructureSchema.superRefine((recipe, conte
     if (recipe.output.sourceYield.range !== null || !Number.isInteger(recipe.output.sourceYield.amount)) context.addIssue({ code: 'custom', path: ['output', 'sourceYield'], message: 'Discrete output needs a whole-number source yield' })
     if (recipe.output.discreteItem && recipe.output.sourceYield.amount !== recipe.output.discreteItem.itemCount) context.addIssue({ code: 'custom', path: ['output', 'discreteItem', 'itemCount'], message: 'Discrete item count must match source yield' })
   } else if (recipe.output.discreteItem !== null) context.addIssue({ code: 'custom', path: ['output', 'discreteItem'], message: 'Only discrete output may define discrete items' })
+
+  const selection = recipe.output.planningGuidance.reviewedSourceYield
+  if (selection) {
+    const range = recipe.output.sourceYield.range
+    if (!range || selection.amount < range.min || selection.amount > range.max ||
+      selection.evidenceIds.some((id) => !recipe.source.evidence.some((item) => item.evidenceId === id && ['reported', 'reviewed'].includes(item.confidence)))) {
+      context.addIssue({ code: 'custom', path: ['output', 'planningGuidance', 'reviewedSourceYield'], message: 'A planning yield must be inside the source range and cite reported or reviewed evidence' })
+    }
+  }
 
   const multipliers = recipe.output.scaling.allowedMultipliers
   if (recipe.output.scaling.policy === 'review-required' && multipliers !== null) context.addIssue({ code: 'custom', path: ['output', 'scaling', 'allowedMultipliers'], message: 'Review-required scaling cannot claim approved multipliers' })

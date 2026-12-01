@@ -22,7 +22,8 @@ export function BasketEstimate({ demand, ingredients, meals, portions, onManageP
         <div><span>Pantry savings</span><strong>{money(basket.beforePantry - basket.checkout)}</strong></div>
       </div>
       <p>Proportional cost after pantry {money(basket.proportionalCost)}. Checkout includes whole packages.</p>
-      <p>{meals ? `${money(basket.checkout / meals)} per planned meal` : 'No planned meals'}{portions ? ` · ${money(basket.checkout / portions)} per portion` : ''} · {money(basket.perishableRemainderValue)} in perishable package remainder to use up.</p>
+      {!basket.unpriced && meals > 0 && portions > 0 && <p>{money(basket.checkout / meals)} per planned meal · {money(basket.checkout / portions)} per portion.</p>}
+      <p>{money(basket.perishableRemainderValue)} of priced perishable package extras to use up.</p>
     </> : <p>{basket.unpriced ? 'No usable prices for this list yet.' : 'No items to price.'}</p>}
     {basket.unknownItems.length ? <details><summary>Unpriced and unresolved items</summary><ul>{basket.unknownItems.map((item, index) => <li key={index}>{item.name} · {item.variant} · {item.reason}</li>)}</ul></details> : null}
     {basket.leftovers.length ? <details><summary>Package leftovers</summary><ul>{basket.leftovers.map((item, index) => <li key={index}>{item.name} · {formatAmount(item.amount)} {item.unit} · {item.perishable ? 'Perishable, plan to use' : 'Reusable remainder'}</li>)}</ul></details> : null}

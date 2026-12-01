@@ -9,6 +9,7 @@ export const RICE_GUIDANCE = 'https://www.food.gov.uk/print/pdf/node/4286'
 const key = 'recipe-lab.household-prep-reviews.v1'
 export const prepReviewSchema = z.object({
   recipeId: z.string().uuid(), revisionId: z.string(), reviewedAt: z.iso.datetime(),
+  basis: z.enum(['editorial', 'household']).optional(),
   prep: z.boolean(), quality: z.enum(['good', 'acceptable', 'poor']),
   fridgeHours: z.number().int().min(0).max(96), freezer: z.boolean(),
   rice: z.boolean(), lunch: z.boolean(), lowOdor: z.boolean(), assembly: z.enum(['none', 'simple', 'intensive']),
@@ -56,8 +57,8 @@ export function applyHouseholdPrepReviews(recipes: RecipeV3[], reviews: PrepRevi
     const policyId = `evidence-household-storage-${review.recipeId}-${stamp}`
     const known = <T>(value: T) => ({ value, confidence: 'reviewed' as const, evidenceIds: [evidenceId], unknownReason: null })
     recipe.source.evidence.push(
-      { evidenceId, kind: 'user-entered', sourceUrl: null, capturedAt: review.reviewedAt, sourceLabel: 'Household handling and service review', confidence: 'reviewed', reviewerNote: review.instructions },
-      { evidenceId: policyId, kind: 'publisher-page', sourceUrl: review.rice ? RICE_GUIDANCE : STORAGE_GUIDANCE, capturedAt: review.reviewedAt, sourceLabel: 'General food-storage guidance', confidence: 'reported', reviewerNote: 'General guidance sets a ceiling. The household confirmed applicability to this cooked recipe.' },
+      { evidenceId, kind: review.basis === 'editorial' ? 'editorial-judgment' : 'user-entered', sourceUrl: null, capturedAt: review.reviewedAt, sourceLabel: review.basis === 'editorial' ? 'Conservative handling and service assessment' : 'Household handling and service review', confidence: 'reviewed', reviewerNote: review.instructions },
+      { evidenceId: policyId, kind: 'food-safety-policy', sourceUrl: review.rice ? RICE_GUIDANCE : STORAGE_GUIDANCE, capturedAt: review.reviewedAt, sourceLabel: 'General food-storage guidance', confidence: 'reported', reviewerNote: 'General guidance sets a ceiling. The separate recipe assessment documents applicable handling.' },
     )
     const storageModes: RecipeV3['suitability']['storageModes'] = []
     if (review.fridgeHours) storageModes.push({ mode: 'refrigerated', maxDurationHours: review.fridgeHours, confidence: 'reviewed', evidenceIds: [evidenceId, policyId] })

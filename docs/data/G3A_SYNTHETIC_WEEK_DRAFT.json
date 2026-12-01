@@ -9,8 +9,8 @@
     "nodeLimit": 20000,
     "routeLimit": 2000,
     "routeLimitReached": false,
-    "enumeratedRouteCount": 1538,
-    "eligibleRouteCount": 1498,
+    "enumeratedRouteCount": 789,
+    "eligibleRouteCount": 749,
     "completeSolutionsEvaluated": 25,
     "completeSolutionLimit": 25,
     "backtrackCount": 26,
@@ -5240,29 +5240,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-banana-muffins-prep-2027-01-31t17-00-00-000z-x-2",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-banana-muffins-prep-2027-01-31t22-25-00-000z-x-1-5",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-banana-muffins-prep-2027-01-31t22-25-00-000z-x-2",
       "recipeId": "30000000-0000-4000-8000-000000000001",
       "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
       "mealRequirementIds": [
@@ -5284,17 +5262,6 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-banana-muffins-prep-2027-02-01t14-30-00-000z-x-2",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-banana-muffins-prep-2027-02-01t15-25-00-000z-x-1-5",
       "recipeId": "30000000-0000-4000-8000-000000000001",
       "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
@@ -5306,40 +5273,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-banana-muffins-prep-2027-02-01t15-25-00-000z-x-2",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-tofu-scramble-prep-2027-01-31t17-00-00-000z-x-2",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-tofu-scramble-prep-2027-01-31t22-40-00-000z-x-1-5",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-tofu-scramble-prep-2027-01-31t22-40-00-000z-x-2",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
@@ -5361,29 +5295,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-tofu-scramble-prep-2027-02-01t14-30-00-000z-x-2",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-tofu-scramble-prep-2027-02-01t15-40-00-000z-x-1-5",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast",
-        "meal-requirement-2027-02-03-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-meal-requirement-2027-02-03-breakfast-synthetic-tofu-scramble-prep-2027-02-01t15-40-00-000z-x-2",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
@@ -5404,27 +5316,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-banana-muffins-prep-2027-01-31t17-00-00-000z-x-1-5",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-banana-muffins-prep-2027-01-31t22-25-00-000z-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-banana-muffins-prep-2027-01-31t22-25-00-000z-x-1-5",
       "recipeId": "30000000-0000-4000-8000-000000000001",
       "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
       "mealRequirementIds": [
@@ -5444,27 +5336,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-banana-muffins-prep-2027-02-01t14-30-00-000z-x-1-5",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-banana-muffins-prep-2027-02-01t15-25-00-000z-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-banana-muffins-prep-2027-02-01t15-25-00-000z-x-1-5",
       "recipeId": "30000000-0000-4000-8000-000000000001",
       "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
       "mealRequirementIds": [
@@ -5484,27 +5356,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-tofu-scramble-prep-2027-01-31t17-00-00-000z-x-1-5",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-tofu-scramble-prep-2027-01-31t22-40-00-000z-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-tofu-scramble-prep-2027-01-31t22-40-00-000z-x-1-5",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
@@ -5524,27 +5376,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-tofu-scramble-prep-2027-02-01t14-30-00-000z-x-1-5",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-tofu-scramble-prep-2027-02-01t15-40-00-000z-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast",
-        "meal-requirement-2027-02-02-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-meal-requirement-2027-02-02-breakfast-synthetic-tofu-scramble-prep-2027-02-01t15-40-00-000z-x-1-5",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
@@ -5563,25 +5395,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-fresh-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-prep-2027-01-31t17-00-00-000z-x-0-5",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-prep-2027-01-31t17-00-00-000z-x-1",
       "recipeId": "30000000-0000-4000-8000-000000000001",
       "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
       "mealRequirementIds": [
@@ -5599,25 +5413,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-prep-2027-01-31t22-25-00-000z-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-prep-2027-02-01t14-30-00-000z-x-0-5",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-prep-2027-02-01t14-30-00-000z-x-1",
       "recipeId": "30000000-0000-4000-8000-000000000001",
       "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
       "mealRequirementIds": [
@@ -5635,25 +5431,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-prep-2027-02-01t15-25-00-000z-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-fresh-x-0-5",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-fresh-x-1",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
@@ -5671,25 +5449,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-01-31t17-00-00-000z-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-01-31t22-40-00-000z-x-0-5",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-01-31t22-40-00-000z-x-1",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
@@ -5707,7 +5467,7 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-02-01t14-30-00-000z-x-1",
+      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-02-01t15-40-00-000z-x-0-5",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
@@ -5716,11 +5476,259 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-02-01t15-40-00-000z-x-0-5",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-beef-cabbage-leftovers-x-1-5",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
       "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-cheeseburger-pasta-leftovers-x-1-5",
+      "recipeId": "30000000-0000-4000-8000-000000000007",
+      "recipeRevisionId": "revision-g3a-synthetic-cheeseburger-pasta-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-pesto-chicken-leftovers-x-1-5",
+      "recipeId": "30000000-0000-4000-8000-000000000005",
+      "recipeRevisionId": "revision-g3a-synthetic-pesto-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-pork-chops-leftovers-x-1-5",
+      "recipeId": "30000000-0000-4000-8000-000000000009",
+      "recipeRevisionId": "revision-g3a-synthetic-pork-chops-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-sesame-chicken-leftovers-x-1-5",
+      "recipeId": "30000000-0000-4000-8000-000000000008",
+      "recipeRevisionId": "revision-g3a-synthetic-sesame-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-synthetic-beef-cabbage-leftovers-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-synthetic-cheeseburger-pasta-leftovers-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000007",
+      "recipeRevisionId": "revision-g3a-synthetic-cheeseburger-pasta-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-synthetic-pesto-chicken-leftovers-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000005",
+      "recipeRevisionId": "revision-g3a-synthetic-pesto-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-synthetic-pork-chops-leftovers-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000009",
+      "recipeRevisionId": "revision-g3a-synthetic-pork-chops-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-synthetic-sesame-chicken-leftovers-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000008",
+      "recipeRevisionId": "revision-g3a-synthetic-sesame-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-synthetic-sheet-pan-chicken-leftovers-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000004",
+      "recipeRevisionId": "revision-g3a-synthetic-sheet-pan-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-synthetic-beef-cabbage-fresh-x-0-5",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-synthetic-cheeseburger-pasta-fresh-x-0-5",
+      "recipeId": "30000000-0000-4000-8000-000000000007",
+      "recipeRevisionId": "revision-g3a-synthetic-cheeseburger-pasta-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-synthetic-pesto-chicken-fresh-x-0-5",
+      "recipeId": "30000000-0000-4000-8000-000000000005",
+      "recipeRevisionId": "revision-g3a-synthetic-pesto-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-synthetic-pork-chops-fresh-x-0-5",
+      "recipeId": "30000000-0000-4000-8000-000000000009",
+      "recipeRevisionId": "revision-g3a-synthetic-pork-chops-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-synthetic-sesame-chicken-fresh-x-0-5",
+      "recipeId": "30000000-0000-4000-8000-000000000008",
+      "recipeRevisionId": "revision-g3a-synthetic-sesame-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-synthetic-sheet-pan-chicken-fresh-x-0-5",
+      "recipeId": "30000000-0000-4000-8000-000000000004",
+      "recipeRevisionId": "revision-g3a-synthetic-sheet-pan-chicken-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-beef-cabbage-prep-2027-01-31t17-00-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-beef-cabbage-prep-2027-01-31t22-30-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-beef-cabbage-prep-2027-02-01t14-30-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-beef-cabbage-prep-2027-02-01t15-30-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-cheeseburger-pasta-prep-2027-01-31t17-00-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000007",
+      "recipeRevisionId": "revision-g3a-synthetic-cheeseburger-pasta-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-cheeseburger-pasta-prep-2027-01-31t22-30-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000007",
+      "recipeRevisionId": "revision-g3a-synthetic-cheeseburger-pasta-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-cheeseburger-pasta-prep-2027-02-01t14-30-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000007",
+      "recipeRevisionId": "revision-g3a-synthetic-cheeseburger-pasta-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-lunch-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-cheeseburger-pasta-prep-2027-02-01t15-30-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000007",
+      "recipeRevisionId": "revision-g3a-synthetic-cheeseburger-pasta-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-lunch",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
       ],
       "reason": "slot-already-covered"
     }

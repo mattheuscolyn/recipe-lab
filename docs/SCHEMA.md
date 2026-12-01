@@ -41,3 +41,10 @@ Both records use the existing account-scoped compare-before-write RPC. No databa
 ### Normalized forms and historical definitions
 
 Ingredients can be retired from new edits and browsing while their IDs remain available to saved recipe and plan snapshots. A variant can supply a recipe unit when that form uses a different measurement basis. For example, fresh garlic measured in teaspoons and fresh garlic measured in cloves share a canonical ingredient but retain separate totals until a conversion is supported. Quantity, preparation, publisher wording, and package evidence remain recipe or price facts. Normalization applies explicit ID mappings in new recipe revisions and leaves old revisions intact.
+
+A reviewed v3 planning yield can select a specific value within a publisher's
+serving range. The original range remains intact. Batch generation requires
+evidence for the exact planning value and sizes each batch against its allocations.
+Dedicated prep windows must fit the scaled elapsed time and use a conservative
+storage start, including any passive time. Unallocated source servings are shown
+separately from meals on the calendar.

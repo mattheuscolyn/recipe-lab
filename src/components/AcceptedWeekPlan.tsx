@@ -1,3 +1,4 @@
+import { formatKitchenQuantity } from '../domain/units'
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { appStorage } from '../cloud/storage'
 import { confirmGroceryPurchase, groceryPurchaseKey, outstandingShoppingDemand, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
@@ -345,21 +346,21 @@ export function AcceptedWeekGrocery({
                 <strong>
                   {line.total === null
                     ? "Partly unresolved"
-                    : `${line.total} ${line.unit}`}
+                    : `${formatKitchenQuantity(line.total, line.unit, line.contributions.some(({ approximate }) => approximate))}`}
                 </strong>
               </div>
               <div>
                 <span>In pantry</span>
                 <strong>
-                  {line.pantry.applied} {line.unit}
+                  {formatKitchenQuantity(line.pantry.applied, line.unit)}
                 </strong>
               </div>
               <div>
                 <span>To buy</span>
                 <strong>
                   {line.pantry.toBuy === null
-                    ? `At least ${line.pantry.knownToBuy} ${line.unit}`
-                    : `${line.pantry.toBuy} ${line.unit}`}
+                    ? `At least ${formatKitchenQuantity(line.pantry.knownToBuy, line.unit, line.contributions.some(({ approximate }) => approximate))}`
+                    : `${formatKitchenQuantity(line.pantry.toBuy, line.unit, line.contributions.some(({ approximate }) => approximate))}`}
                 </strong>
               </div>
             </div>
