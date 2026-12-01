@@ -1,7 +1,7 @@
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { activeCloudAccount, appStorage, usingCloudStorage } from '../cloud/storage'
 import type { WeeklyOperations } from '../domain/weeklyOperations';
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients } from "../data/ingredientCatalog";
 import {
   buildGenerateWeekPreviewRequest,
@@ -21,7 +21,6 @@ import {
   inspectPersonalRecipeLibrary,
   personalIngredientCatalog,
 } from "../domain/personalRecipesV3";
-import { PersonalRecipeForm } from "./PersonalRecipeForm";
 import { curatedRecipes, notePlanningSignals } from "../domain/recipeNotes";
 import { combineMealVotes, eatingPreferences, loadEatingHistory, loadRecordedMealPreferences, loadHouseholdSettings, loadRecipeFeedback, saveHouseholdSettings } from "../domain/householdPlanning";
 import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
@@ -72,6 +71,7 @@ export function GenerateWeekExperience({
   timeZone,
   pantry,
   onWeekChange,
+  onManageRecipes,
   currentPersonalData,
   acceptedPlan,
   onAccepted,
@@ -83,6 +83,7 @@ export function GenerateWeekExperience({
   timeZone: string;
   pantry: PantryAvailability[];
   onWeekChange: (week: string) => void;
+  onManageRecipes?: () => void;
   currentPersonalData?: PersonalDataV3;
   acceptedPlan?: AcceptedWeekPlanEnvelope | null;
   onAccepted?: (envelope: AcceptedWeekPlanEnvelope) => void;
@@ -121,6 +122,11 @@ export function GenerateWeekExperience({
   const history = useMemo(() => ({ revision: feedbackRevision + draftFeedbackRevision, meals: loadEatingHistory(actualMeals), feedback: loadRecipeFeedback(), actual: loadRecordedMealPreferences(actualMeals) }), [feedbackRevision, draftFeedbackRevision, actualMeals]);
   const [result, setResult] = useState<Result | null>(null);
   const [generating, setGenerating] = useState(false);
+  const draftHeading = useRef<HTMLHeadingElement>(null);
+  const focusNextDraft = useRef(false);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const returnToReviewButton = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [acceptanceReview, setAcceptanceReview] =
     useState<AcceptanceReview | null>(null);
@@ -128,10 +134,22 @@ export function GenerateWeekExperience({
     null,
   );
   const [confirmReplace, setConfirmReplace] = useState(false);
+  useEffect(() => {
+    if (!result || !focusNextDraft.current) return;
+    focusNextDraft.current = false;
+    draftHeading.current?.focus();
+  }, [result]);
+  useEffect(() => {
+    if (acceptanceReview) reviewHeading.current?.focus();
+    else if (returnToReviewButton.current) {
+      returnToReviewButton.current = false;
+      reviewButton.current?.focus();
+    }
+  }, [acceptanceReview]);
   const [personalLoad] = useState(() =>
     inspectPersonalRecipeLibrary(appStorage()),
   );
-  const [personalLibrary, setPersonalLibrary] = useState(
+  const [personalLibrary] = useState(
     () => personalLoad.library ?? emptyPersonalRecipeLibrary(),
   );
   const personalRecipes = useMemo(
@@ -221,6 +239,7 @@ export function GenerateWeekExperience({
           throw new Error("No feasible change keeps the other meals. Your draft is unchanged.");
         }
         if (targetedMealId) setOverrides(nextOverrides);
+        focusNextDraft.current = !targetedMealId;
         setResult({
           request,
           draft,
@@ -331,51 +350,22 @@ export function GenerateWeekExperience({
     );
     setAcceptanceMessage(
       saved.persisted
-        ? "Week saved to this browser. The calendar and grocery list now use this plan."
+        ? "Week saved. Your calendar and grocery list are ready."
         : saved.error,
     );
     if (saved.envelope) onAccepted?.(saved.envelope);
   };
 
+  const hasMealDays = includedMeals.breakfast || (includedMeals.lunch && lunchDays.length > 0) || (includedMeals.dinner && dinnerDays.length > 0);
+  const generateDisabledReason = !catalog.personalEligibleCount
+    ? "Add and enable a recipe in My Recipes to get started."
+    : !hasMealDays ? "Select a meal and at least one day to plan." : null;
+
   return (
-    <section className="generate-week" aria-labelledby="generate-week-title">
-      <div className="generate-heading">
-        <div>
-          <p className="eyebrow">Weekly planner</p>
-          <h2 id="generate-week-title">Generate your week.</h2>
-          <p>
-            Choose the essentials, generate a practical plan, then save it as
-            your calendar and grocery list. Open meals and shopping
-            uncertainties stay visible.
-          </p>
-        </div>
-      </div>
-
-      <button type="button" className="primary generate-primary-action" disabled={generating} onClick={() => generate()}>
-        {generating ? "Building your week…" : "Generate my week"}
-      </button>
-      <div className={`mode-disclosure ${mode}`} role="status">
-        <strong>{catalog.label}</strong>
-        <span>
-          {`${catalog.personalEligibleCount} curated recipe${catalog.personalEligibleCount === 1 ? "" : "s"} available. Add recipes in My Recipes to build your planning collection.`}
-        </span>
-      </div>
-      <HouseholdPrepReview recipes={personalRecipes} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
-      <PersonalRecipeForm
-          library={personalLibrary}
-          recoveryError={personalLoad.error}
-          recoveryRaw={personalLoad.rawRecovery}
-          onSaved={(next) => {
-            setPersonalLibrary(next);
-            setResult(null);
-            setAcceptanceReview(null);
-          }}
-      />
-      {includedMeals.lunch && officeLunches && !reviewedPrep.assessments.length ? <p role="status">Office lunches need reviewed packed service and storage. Open the prep review above to make recipes available.</p> : null}
-
+    <section className="generate-week" aria-label="Plan a week">
       <div className="generate-config">
         <div className="config-week">
-          <span>Week</span>
+          <span className="sr-only">Selected week</span>
           <button
             type="button"
             aria-label="Previous generator week"
@@ -403,181 +393,213 @@ export function GenerateWeekExperience({
             →
           </button>
         </div>
-        <fieldset>
+        <fieldset className="meal-fields">
           <legend>Meals and portions</legend>
-          {meals.map((meal) => (
-            <label key={meal}>
+          <div className="meal-options">
+            {meals.map((meal) => (
+              <div className="meal-option" key={meal}>
+                <label className="meal-toggle"><input
+                  type="checkbox"
+                  checked={includedMeals[meal]}
+                  onChange={(event) =>
+                    setIncludedMeals((current) => ({
+                      ...current,
+                      [meal]: event.target.checked,
+                    }))
+                  }
+                />
+                <span>{meal}</span></label>
+                <input
+                  aria-label={`${meal} default portions`}
+                  type="number"
+                  min="1"
+                  max="12"
+                  value={portions[meal]}
+                  onChange={(event) =>
+                    setPortions((current) => ({
+                      ...current,
+                      [meal]: Math.min(12, Math.max(1, Math.round(Number(event.target.value) || 1))),
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="cooking-fields">
+          <legend>Cooking preferences</legend>
+          <div className="cooking-options">
+            <label>
               <input
                 type="checkbox"
-                checked={includedMeals[meal]}
-                onChange={(event) =>
-                  setIncludedMeals((current) => ({
-                    ...current,
-                    [meal]: event.target.checked,
-                  }))
-                }
+                checked={sundayPrep}
+                onChange={(event) => setSundayPrep(event.target.checked)}
               />
-              <span>{meal}</span>
-              <input
-                aria-label={`${meal} default portions`}
-                type="number"
-                min="1"
-                max="12"
-                value={portions[meal]}
-                onChange={(event) =>
-                  setPortions((current) => ({
-                    ...current,
-                    [meal]: Math.min(12, Math.max(1, Math.round(Number(event.target.value) || 1))),
-                  }))
-                }
-              />
+              <span>Sunday meal prep</span>
             </label>
-          ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={officeLunches}
+                onChange={(event) => setOfficeLunches(event.target.checked)}
+              />
+              <span>Office-safe lunches</span>
+            </label>
+            <label>Grocery cost priority <select value={costPriority} onChange={(event) => setCostPriority(event.target.value as typeof costPriority)}><option value="low">Taste and convenience first</option><option value="balanced">Balanced</option><option value="high">Save more</option></select></label>
+            <label>
+              <span>Dinner hands-on limit</span>
+              <select
+                aria-label="Dinner hands-on limit"
+                value={maxDinnerActiveMinutes}
+                onChange={(event) =>
+                  setMaxDinnerActiveMinutes(Number(event.target.value))
+                }
+              >
+                <option value="25">25 min</option>
+                <option value="45">45 min</option>
+                <option value="60">60 min</option>
+              </select>
+            </label>
+          </div>
         </fieldset>
-        <details>
-          <summary>Meal days and recent meals</summary>
-          <label>Recent-meal lookback (days) <input type="number" min="0" max="180" value={lookbackDays} onChange={(event) => setLookbackDays(Math.min(180, Math.max(0, Math.round(Number(event.target.value) || 0))))}/></label>
-          {([["Lunch", lunchDays, setLunchDays], ["Dinner", dinnerDays, setDinnerDays]] as const).map(([label, selected, setDays]) => <fieldset key={label}><legend>{label} days</legend>{dates.map((date, index) => <label key={index}><input type="checkbox" checked={selected.includes(index)} onChange={(event) => setDays((days) => event.target.checked ? [...days, index] : days.filter((day) => day !== index))}/>{friendly(date, { weekday: "short" })}</label>)}</fieldset>)}
-        </details>
-        <fieldset>
-          <legend>Cooking defaults</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={sundayPrep}
-              onChange={(event) => setSundayPrep(event.target.checked)}
-            />
-            <span>Sunday meal prep</span>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={officeLunches}
-              onChange={(event) => setOfficeLunches(event.target.checked)}
-            />
-            <span>Office-safe lunches</span>
-          </label>
-          {!officeLunches ? <label><input type="checkbox" checked={cookLunchAtHome} onChange={(event) => setCookLunchAtHome(event.target.checked)}/><span>Cook fresh lunches at home</span></label> : null}
-          {officeLunches ? <>
-            <label><input type="checkbox" checked={allowOfficeRice} onChange={(event) => setAllowOfficeRice(event.target.checked)}/> Allow reviewed rice lunches</label>
-            <label><input type="checkbox" checked={allowOfficeAssembly} onChange={(event) => setAllowOfficeAssembly(event.target.checked)}/> Allow assembly at the office</label>
-          </> : null}
-          <label>Grocery cost priority <select value={costPriority} onChange={(event) => setCostPriority(event.target.value as typeof costPriority)}><option value="low">Taste and convenience first</option><option value="balanced">Balanced</option><option value="high">Save more</option></select></label>
-          <label>
-            <span>Dinner hands-on limit</span>
-            <select
-              aria-label="Dinner hands-on limit"
-              value={maxDinnerActiveMinutes}
-              onChange={(event) =>
-                setMaxDinnerActiveMinutes(Number(event.target.value))
-              }
-            >
-              <option value="25">25 min</option>
-              <option value="45">45 min</option>
-              <option value="60">60 min</option>
-            </select>
-          </label>
-        </fieldset>
-        <details>
-          <summary>Two-person preferences and avoidances</summary>
-          <div className="recipe-preference-grid">
-            {catalog.recipes.map((recipe) => {
-              const votes = householdVotes[recipe.identity.recipeId] ?? {
-                personA: "unknown" as const,
-                personB: "unknown" as const,
-              };
-              return (
-                <div key={recipe.identity.recipeId}>
-                  <strong>
-                    {recipe.identity.emoji} {recipe.identity.title}
-                  </strong>
-                  <label>
-                    Person A
-                    <select
-                      aria-label={`${recipe.identity.title} Person A preference`}
-                      value={votes.personA}
-                      onChange={(event) =>
-                        setHouseholdVotes((current) => ({
-                          ...current,
-                          [recipe.identity.recipeId]: {
-                            ...votes,
-                            personA: event.target.value as HouseholdVote,
-                          },
-                        }))
-                      }
-                    >
-                      <option value="unknown">Unknown</option>
-                      <option value="like">Likes</option>
-                      <option value="dislike">Dislikes</option>
-                    </select>
-                  </label>
-                  <label>
-                    Person B
-                    <select
-                      aria-label={`${recipe.identity.title} Person B preference`}
-                      value={votes.personB}
-                      onChange={(event) =>
-                        setHouseholdVotes((current) => ({
-                          ...current,
-                          [recipe.identity.recipeId]: {
-                            ...votes,
-                            personB: event.target.value as HouseholdVote,
-                          },
-                        }))
-                      }
-                    >
-                      <option value="unknown">Unknown</option>
-                      <option value="like">Likes</option>
-                      <option value="dislike">Dislikes</option>
-                    </select>
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={preferredRecipeIds.includes(
-                        recipe.identity.recipeId,
-                      )}
-                      onChange={(event) =>
-                        setPreferredRecipeIds((current) =>
-                          event.target.checked
-                            ? [...current, recipe.identity.recipeId]
-                            : current.filter(
-                                (id) => id !== recipe.identity.recipeId,
-                              ),
-                        )
-                      }
-                    />{" "}
-                    Prefer
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={avoidedRecipeIds.includes(
-                        recipe.identity.recipeId,
-                      )}
-                      onChange={(event) =>
-                        setAvoidedRecipeIds((current) =>
-                          event.target.checked
-                            ? [...current, recipe.identity.recipeId]
-                            : current.filter(
-                                (id) => id !== recipe.identity.recipeId,
-                              ),
-                        )
-                      }
-                    />{" "}
-                    Hard avoid
-                  </label>
-                </div>
-              );
-            })}
+        <details className="planner-option advanced-options">
+          <summary>More planning preferences</summary>
+          <div className="advanced-options-content">
+            <details className="planner-option">
+              <summary>Meal days and recent meals</summary>
+              <label>Recent-meal lookback (days) <input type="number" min="0" max="180" value={lookbackDays} onChange={(event) => setLookbackDays(Math.min(180, Math.max(0, Math.round(Number(event.target.value) || 0))))}/></label>
+              {([["Lunch", lunchDays, setLunchDays], ["Dinner", dinnerDays, setDinnerDays]] as const).map(([label, selected, setDays]) => <fieldset key={label}><legend>{label} days</legend>{dates.map((date, index) => <label key={index}><input type="checkbox" checked={selected.includes(index)} onChange={(event) => setDays((days) => event.target.checked ? [...days, index] : days.filter((day) => day !== index))}/>{friendly(date, { weekday: "short" })}</label>)}</fieldset>)}
+            </details>
+            <details className="planner-option">
+              <summary>Lunch and prep settings</summary>
+              <div className="cooking-options">
+              {!officeLunches ? <label><input type="checkbox" checked={cookLunchAtHome} onChange={(event) => setCookLunchAtHome(event.target.checked)}/><span>Cook fresh lunches at home</span></label> : null}
+              {officeLunches ? <>
+                <label><input type="checkbox" checked={allowOfficeRice} onChange={(event) => setAllowOfficeRice(event.target.checked)}/> Allow reviewed rice lunches</label>
+                <label><input type="checkbox" checked={allowOfficeAssembly} onChange={(event) => setAllowOfficeAssembly(event.target.checked)}/> Allow assembly at the office</label>
+              </> : null}
+              </div>
+              {includedMeals.lunch && officeLunches && !reviewedPrep.assessments.length ? <p className="field-hint">For office lunches, review how each dish can be stored and served at work.</p> : null}
+              <HouseholdPrepReview recipes={personalRecipes} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
+            </details>
+            <details className="planner-option">
+              <summary>Household tastes and exclusions</summary>
+              <div className="recipe-preference-grid">
+                {catalog.recipes.map((recipe) => {
+                  const votes = householdVotes[recipe.identity.recipeId] ?? {
+                    personA: "unknown" as const,
+                    personB: "unknown" as const,
+                  };
+                  return (
+                    <div key={recipe.identity.recipeId}>
+                      <strong>
+                        {recipe.identity.emoji} {recipe.identity.title}
+                      </strong>
+                      <label>
+                        Person A
+                        <select
+                          aria-label={`${recipe.identity.title} Person A preference`}
+                          value={votes.personA}
+                          onChange={(event) =>
+                            setHouseholdVotes((current) => ({
+                              ...current,
+                              [recipe.identity.recipeId]: {
+                                ...votes,
+                                personA: event.target.value as HouseholdVote,
+                              },
+                            }))
+                          }
+                        >
+                          <option value="unknown">Unknown</option>
+                          <option value="like">Likes</option>
+                          <option value="dislike">Dislikes</option>
+                        </select>
+                      </label>
+                      <label>
+                        Person B
+                        <select
+                          aria-label={`${recipe.identity.title} Person B preference`}
+                          value={votes.personB}
+                          onChange={(event) =>
+                            setHouseholdVotes((current) => ({
+                              ...current,
+                              [recipe.identity.recipeId]: {
+                                ...votes,
+                                personB: event.target.value as HouseholdVote,
+                              },
+                            }))
+                          }
+                        >
+                          <option value="unknown">Unknown</option>
+                          <option value="like">Likes</option>
+                          <option value="dislike">Dislikes</option>
+                        </select>
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={preferredRecipeIds.includes(
+                            recipe.identity.recipeId,
+                          )}
+                          onChange={(event) =>
+                            setPreferredRecipeIds((current) =>
+                              event.target.checked
+                                ? [...current, recipe.identity.recipeId]
+                                : current.filter(
+                                    (id) => id !== recipe.identity.recipeId,
+                                  ),
+                            )
+                          }
+                        />{" "}
+                        Prefer
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={avoidedRecipeIds.includes(
+                            recipe.identity.recipeId,
+                          )}
+                          onChange={(event) =>
+                            setAvoidedRecipeIds((current) =>
+                              event.target.checked
+                                ? [...current, recipe.identity.recipeId]
+                                : current.filter(
+                                    (id) => id !== recipe.identity.recipeId,
+                                  ),
+                            )
+                          }
+                        />{" "}
+                        Hard avoid
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
           </div>
         </details>
       </div>
 
+      <div className="planner-submit">
+        <div className="collection-summary">
+          <strong>Planning recipes</strong>
+          <span>{catalog.personalEligibleCount} {catalog.personalEligibleCount === 1 ? "recipe available" : "recipes available"}</span>
+          {onManageRecipes ? <a className="inline-action" href="#my-recipes" onClick={(event) => { event.preventDefault(); onManageRecipes(); }}>Manage recipes →</a> : null}
+          {personalLoad.error ? <span className="field-hint">Open My Recipes to recover your library.</span> : null}
+        </div>
+        <div className="generate-controls">
+          <button type="button" className="primary generate-primary-action" disabled={generating || Boolean(generateDisabledReason)} aria-describedby={generateDisabledReason ? "generate-help" : undefined} onClick={() => generate()}>
+            {generating ? "Building your week…" : "Generate my week"}
+          </button>
+          {generateDisabledReason ? <p id="generate-help" className="field-hint">{generateDisabledReason}</p> : null}
+        </div>
+      </div>
+      {generating ? <p role="status" className="sr-only">Building your week…</p> : null}
+
       {error ? (
         <div className="v3-preview-alert danger" role="alert">
           <div>
-            <strong>Generation stopped safely</strong>
+            <strong>Couldn’t generate this week</strong>
             <span>{error}</span>
           </div>
         </div>
@@ -587,9 +609,7 @@ export function GenerateWeekExperience({
           <div>
             <strong>Draft settings changed</strong>
             <span>
-              Your visible draft still reflects the prior configuration.
-              Regenerate before reviewing acceptance or relying on its schedule
-              and grocery list.
+              Generate again to apply your new settings to the calendar and grocery list.
             </span>
           </div>
           <button type="button" onClick={() => generate()}>
@@ -599,6 +619,10 @@ export function GenerateWeekExperience({
       ) : null}
       {draft && visibleResult ? (
         <>
+          <div className="draft-heading-row">
+            <h2 className="draft-heading" tabIndex={-1} ref={draftHeading}>Review your week</h2>
+            <a className="inline-action" href="#generated-acceptance-title">Review &amp; save</a>
+          </div>
           {draft.cookEvents.length && !(acceptedPlan?.current.draft.proposalId === draft.proposalId && acceptedPlan.current.draft.selectedRoutes.length === draft.selectedRoutes.length && draft.selectedRoutes.every((route, index) => route.routeId === acceptedPlan.current.draft.selectedRoutes[index].routeId && route.recipeRevisionId === acceptedPlan.current.draft.selectedRoutes[index].recipeRevisionId)) ? <PrepChecklist request={visibleResult.request} draft={draft}/> : null}
           <div
             className={`draft-summary ${draft.status}`}
@@ -637,8 +661,8 @@ export function GenerateWeekExperience({
                 : "s"}{" "}
               ·{" "}
               {draft.search.exhausted || draft.search.routeLimitReached
-                ? `best plan found within ${draft.search.nodesVisited.toLocaleString()} bounded nodes.`
-                : `${draft.search.completeSolutionsEvaluated} complete solution${draft.search.completeSolutionsEvaluated === 1 ? "" : "s"} evaluated.`}
+                ? "Best plan found within the search limit."
+                : "Plan search finished."}
             </p>
             {costs ? <p>Estimated priced-items checkout ${costs.checkout.toFixed(2)} after pantry · {costs.unpriced} unpriced or unresolved · {plannedPortions ? `$${(costs.checkout / plannedPortions).toFixed(2)} per portion` : "No portions planned"}.</p> : null}
             <p>{draft.groceryDemand.lines.filter((line) => line.pantry.applied > 0).length} grocery lines use pantry stock · {recentBatches} selections repeat a recipe from the last {visibleResult?.request.recentLookbackDays ?? 28} days.</p>
@@ -654,7 +678,7 @@ export function GenerateWeekExperience({
             </strong>
             <span>
               {shoppingReady
-                ? "Shopping quantities are consolidated and resolved."
+                ? "Shopping quantities are ready to use."
                 : `${unresolvedLines} unresolved line${unresolvedLines === 1 ? "" : "s"} and ${draft.groceryDemand.uncertainties.length} shopping uncertaint${draft.groceryDemand.uncertainties.length === 1 ? "y" : "ies"} remain. Review unresolved items before shopping.`}
             </span>
           </div>
@@ -939,8 +963,7 @@ export function GenerateWeekExperience({
                       {item.blockers
                         .slice(0, 3)
                         .map(
-                          ({ code, count }) =>
-                            `${code.replaceAll("-", " ")} (${count})`,
+                          ({ code }) => code.replaceAll("-", " "),
                         )
                         .join(" · ")}
                     </span>
@@ -954,24 +977,17 @@ export function GenerateWeekExperience({
             aria-labelledby="generated-acceptance-title"
           >
             <div>
-              <p className="eyebrow">Acceptance safety review</p>
-              <h3 id="generated-acceptance-title">
-                Inspect the exact proposed changes.
-              </h3>
-              <p>
-                The conversion preserves exact recipe revisions, selected
-                ingredient branches, cooking events, allocations, and grocery
-                provenance. Proposed cooking is never recorded as completed, and
-                pantry stock is never consumed.
-              </p>
+              <h3 id="generated-acceptance-title" tabIndex={-1} ref={reviewHeading}>Save this week</h3>
+              <p>Save the meals and shopping list. You’ll record cooking separately as the week goes on.</p>
             </div>
             {!acceptanceReview ? (
               <button
                 type="button"
                 onClick={reviewAcceptance}
+                ref={reviewButton}
                 disabled={!currentPersonalData || configurationStale}
               >
-                Review proposed acceptance
+                Review before saving
               </button>
             ) : (
               <div className="v3-conversion-review">
@@ -1007,16 +1023,8 @@ export function GenerateWeekExperience({
                     </dd>
                   </div>
                   <div>
-                    <dt>Allocations</dt>
-                    <dd>
-                      {acceptanceReview.changes.allocations} total ·{" "}
-                      {acceptanceReview.changes.preparedLotReservations}{" "}
-                      prepared-food reservations
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Base fingerprint</dt>
-                    <dd>{acceptanceReview.baseFingerprint}</dd>
+                    <dt>Prepared food</dt>
+                    <dd>{acceptanceReview.changes.preparedLotReservations} reservations from existing stock</dd>
                   </div>
                 </dl>
                 {acceptanceReview.blockers.length ||
@@ -1027,14 +1035,13 @@ export function GenerateWeekExperience({
                       ...acceptanceReview.warnings,
                     ].map((issue) => (
                       <li key={`${issue.code}:${issue.entityIds.join(":")}`}>
-                        <strong>{issue.code.replaceAll("-", " ")}</strong>
                         <span>{issue.message}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p role="status">
-                    The proposal passed the pure conversion review.
+                    This week is ready to save.
                   </p>
                 )}
                 {acceptanceReview.warnings.some(
@@ -1048,14 +1055,16 @@ export function GenerateWeekExperience({
                         setConfirmReplace(event.target.checked)
                       }
                     />{" "}
-                    Replace the existing unserved plan for this week. Served
-                    meals and cooking history remain protected.
+                    Replace the meals you haven’t served this week. Meals you’ve eaten and your cooking history will be kept.
                   </label>
                 ) : null}
                 <div>
                   <button
                     type="button"
-                    onClick={() => setAcceptanceReview(null)}
+                    onClick={() => {
+                      returnToReviewButton.current = true;
+                      setAcceptanceReview(null);
+                    }}
                   >
                     Close review
                   </button>
@@ -1084,23 +1093,14 @@ export function GenerateWeekExperience({
                   </p>
                 ) : (
                   <p className="v3-commit-message">
-                    {usingCloudStorage() ? "Saving writes to this kitchen’s Supabase workspace." : "Saving writes only to this browser."} It never marks food
-                    cooked or deducts pantry inventory.
+                    {usingCloudStorage() ? "Your saved week is available on your signed-in devices." : "This week is saved on this browser."} Pantry stock changes only when you confirm cooking or purchases.
                   </p>
                 )}
               </div>
             )}
           </section>
         </>
-      ) : (
-        <div className="generate-empty">
-          <span>Ready when you are</span>
-          <h3>No draft has been generated.</h3>
-          <p>
-            Enable recipes above, choose the meals you want, then generate your week.
-          </p>
-        </div>
-      )}
+      ) : null}
     </section>
   );
 }

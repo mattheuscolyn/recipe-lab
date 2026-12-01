@@ -27,7 +27,7 @@ import {
 } from "../domain/weekDraftAcceptanceV3";
 
 export function V3PlannerPreview({
-  current, pantryLots, operations, onOperations, weekStart, onWeekChange, onGrocery,
+  current, pantryLots, operations, onOperations, weekStart, onWeekChange, onGrocery, onManageRecipes,
 }: {
   current: PersonalDataV3;
   pantryLots: PantryLot[];
@@ -36,6 +36,7 @@ export function V3PlannerPreview({
   weekStart: string;
   onWeekChange: (week: string) => void;
   onGrocery: () => void;
+  onManageRecipes: () => void;
 }) {
   const [acceptedPlan, setAcceptedPlan] =
     useState<AcceptedWeekPlanEnvelope | null>(
@@ -98,41 +99,30 @@ export function V3PlannerPreview({
 
   return (
     <main className="content-page v3-preview-page">
-      <section className="v3-preview-hero">
-        <div>
-          <p className="eyebrow">Your weekly plan</p>
-          <h1>Plan once. Cook with confidence.</h1>
-          <p>
-            Generate a practical week from eligible recipes, keep the choices
-            you like, and shop from one pantry-aware list.
-          </p>
-          <div className="v3-preview-actions">
-            {visiblePlan ? <a className="cycle-jump" href="#daily-cooking">Daily cooking</a> : null}
-          </div>
-        </div>
-        <aside aria-label="Saved week summary">
-          <span>
-            <strong>
-              {visiblePlan?.current.draft.meals.filter(
-                ({ status }) => status === "planned",
-              ).length ?? 0}
-            </strong>{" "}
-            saved meals
-          </span>
-          <span>
-            <strong>
-              {visiblePlan?.current.draft.cookEvents.length ?? 0}
-            </strong>{" "}
-            cook sessions
-          </span>
-          <span>
-            <strong>{acceptedPlan ? 1 + Object.keys(acceptedPlan.weeks ?? {}).length : 0}</strong> saved weeks
-          </span>
-        </aside>
-      </section>
+      <div className="page-heading plan-heading">
+        <div><h1>Weekly Plan</h1></div>
+        {visiblePlan ? <div className="plan-shortcuts">
+          <a className="inline-action" href="#saved-week">View saved week</a>
+          <a className="inline-action" href="#daily-cooking">Daily cooking</a>
+        </div> : null}
+      </div>
+
+      <GenerateWeekExperience
+        weekStart={weekStart}
+        timeZone={timeZone}
+        pantry={pantry}
+        onManageRecipes={onManageRecipes}
+        onWeekChange={onWeekChange}
+        currentPersonalData={acceptedPlan?.current.personalData ?? current}
+        acceptedPlan={acceptedPlan}
+        onAccepted={setAcceptedPlan}
+        householdPreferences={current.preferences}
+        feedbackRevision={feedbackRevision}
+        actualMeals={operations.eaten}
+      />
 
       {visiblePlan ? (
-        <>
+        <section id="saved-week" className="saved-week-section" aria-label="Saved week">
           <AcceptedWeekCalendar
             key={visiblePlan.fingerprint}
             envelope={visiblePlan}
@@ -141,8 +131,6 @@ export function V3PlannerPreview({
             busy={editingWeek || Boolean(weekEdit)}
             operations={operations}
           />
-          <WeeklyCooking key={visiblePlan.current.request.horizon.start} plan={visiblePlan.current} operations={operations} pantry={pantryLots} ingredients={cookingIngredients} onUpdate={onOperations}/>
-          <PrepChecklist key={visiblePlan.fingerprint} request={visiblePlan.current.request} draft={visiblePlan.current.draft}/>
           <section className="grocery-toolbar" ref={editReviewRef} tabIndex={-1} aria-label="Saved week changes">
             {weekEditMessage ? <p role="status">{weekEditMessage}</p> : null}
             {weekEdit ? <>
@@ -157,21 +145,12 @@ export function V3PlannerPreview({
               setWeekEditMessage(result.persisted ? "Previous saved week restored." : result.error ?? "Could not restore the previous week.");
             }}>Restore previous saved version</button> : null}
           </section>
-        </>
+          <WeeklyCooking key={visiblePlan.current.request.horizon.start} plan={visiblePlan.current} operations={operations} pantry={pantryLots} ingredients={cookingIngredients} onUpdate={onOperations}/>
+          <PrepChecklist key={visiblePlan.fingerprint} request={visiblePlan.current.request} draft={visiblePlan.current.draft}/>
+        </section>
       ) : null}
 
-      <GenerateWeekExperience
-        weekStart={weekStart}
-        timeZone={timeZone}
-        pantry={pantry}
-        onWeekChange={onWeekChange}
-        currentPersonalData={acceptedPlan?.current.personalData ?? current}
-        acceptedPlan={acceptedPlan}
-        onAccepted={setAcceptedPlan}
-        householdPreferences={current.preferences}
-        feedbackRevision={feedbackRevision}
-        actualMeals={operations.eaten}
-      />
+
 
     </main>
   );

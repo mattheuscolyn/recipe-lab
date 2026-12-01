@@ -33,7 +33,7 @@ export function RecipeNotes({ recipeId, onSave }: { recipeId: string; onSave?: (
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Recipe notes could not be saved.') }
   }
   return <details className="recipe-notes">
-    <summary>My recipe notes and rating</summary>
+    <summary>Notes and rating</summary>
     <div className="cycle-fields" role="group" aria-labelledby={id}>
       <p id={id}>Your notes are private. Share your numeric rating with this kitchen if you choose.</p>
       <label>Overall rating <select value={note.rating ?? ''} onChange={(event) => setNote({ ...note, rating: Number(event.target.value) || null })}>

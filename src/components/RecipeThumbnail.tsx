@@ -19,7 +19,7 @@ export function RecipeThumbnail({ recipeId, showAttribution = false }: { recipeI
   const visibleImage = image?.path === path ? image : null
   return <span className="recipe-photo">
     {visibleImage ? <img className="recipe-thumbnail" src={visibleImage.url} alt="" loading="lazy" /> :
-      <span className="recipe-thumbnail recipe-photo-placeholder" aria-hidden="true">🍽️</span>}
+      <span className="recipe-thumbnail recipe-photo-placeholder" aria-hidden="true"/>}
     {showAttribution && visibleImage && photo?.attribution ? <small>{photo.attribution}</small> : null}
   </span>
 }
