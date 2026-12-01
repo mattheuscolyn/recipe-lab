@@ -13,3 +13,5 @@ run_sql supabase/migrations/20261201024704_restrict_public_rls_helper.sql
 run_sql supabase/tests/account_isolation.sql
 for migration in supabase/migrations/*_private_recipe_library.sql; do run_sql "$migration"; done
 run_sql supabase/tests/private_library.sql
+run_sql supabase/migrations/20261201035652_multi_account_enrollment.sql
+run_sql supabase/tests/multi_account_enrollment.sql
