@@ -175,6 +175,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
           service: 'refrigerated-leftover' as const,
         }))
         for (const multiplier of viableMultipliers(recipe, requested)) {
+          let feasibleSize = false
           for (const cookingStartsAt of prepStarts(request, recipe, firstService, multiplier, freeze ? -Infinity : fridgeStart, options)) {
             // A passive rest cannot shorten the time already spent refrigerated.
             const storageStartsAt = cookingStartsAt
@@ -197,8 +198,9 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
               serviceAssessmentId: assessment?.assessmentId ?? null,
               serviceAssessmentRevisionId: assessment?.assessmentRevisionId ?? null,
             })
-            add(`route-${suffix}`, 'dedicated-prep', value)
+            if (add(`route-${suffix}`, 'dedicated-prep', value) === 'eligible') feasibleSize = true
           }
+          if (feasibleSize) break
         }
       }
     }
@@ -229,7 +231,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
             serviceAssessmentId: assessment?.assessmentId ?? null,
             serviceAssessmentRevisionId: assessment?.assessmentRevisionId ?? null,
           })
-          add(`route-${suffix}`, 'prior-meal-leftovers', value)
+          if (add(`route-${suffix}`, 'prior-meal-leftovers', value) === 'eligible') break
         }
       }
     }
