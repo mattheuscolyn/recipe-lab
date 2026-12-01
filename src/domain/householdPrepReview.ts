@@ -26,7 +26,7 @@ export const prepReviewSchema = z.object({
 export type PrepReview = z.infer<typeof prepReviewSchema>
 export function recipeContainsRice(recipe: Pick<RecipeV3, 'identity' | 'requirements'>) {
   const rice = /\b(?:rice\b(?!\s+(?:vinegar|flour|wine|paper|noodles|bran|oil|starch|syrup))|basmati|risotto)\b/i
-  return rice.test(recipe.identity.title) || recipe.requirements.some(({ originalText, optional }) => !optional && rice.test(originalText))
+  return rice.test(recipe.identity.title) || recipe.requirements.some(({ originalText }) => rice.test(originalText))
 }
 
 export function loadPrepReviews(): PrepReview[] {

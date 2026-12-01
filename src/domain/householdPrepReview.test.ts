@@ -164,14 +164,14 @@ it('permits a third consecutive lunch when the available reviewed choices requir
   expect(draft.selectedRoutes.some(({ cookingWindowId }) => cookingWindowId === 'cooking-window-initial-prep')).toBe(true)
 })
 
-it('does not mistake rice bran oil or an omitted rice side for cooked rice', () => {
+it('does not mistake rice bran oil for cooked rice', () => {
   const recipe = structuredClone(base[0])
   recipe.requirements = [
     { ...recipe.requirements[0], originalText: '2 tbsp peanut, rice bran or canola oil', optional: false },
-    { ...recipe.requirements[1], originalText: 'Steamed rice, for serving', optional: true },
+    { ...recipe.requirements[1], originalText: '1 tbsp rice vinegar', optional: false },
   ]
   expect(recipeContainsRice(recipe)).toBe(false)
   expect(applyHouseholdPrepReviews([recipe], [review(0, { fridgeHours: 72 })]).assessments).toHaveLength(1)
-  recipe.requirements[1].optional = false
+  recipe.requirements[1].originalText = 'Steamed rice, for serving'
   expect(recipeContainsRice(recipe)).toBe(true)
 })
