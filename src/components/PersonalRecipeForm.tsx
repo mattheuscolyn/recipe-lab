@@ -4,12 +4,12 @@ import { readRecipePhoto, saveRecipePhoto, uploadRecipePhoto } from '../cloud/re
 import { RecipeNotes } from './RecipeNotes';
 import { isInPlanningCollection, setRecipeInCollection } from '../domain/recipeNotes';
 import { fetchRecipeSource, parseRecipeSource, recipeSourceUrl, sourceNutritionFields, type SourceNutrition } from '../domain/recipeUrlImport';
+import { saveIngredientDefinition } from '../domain/ingredientManagement'
 import { appStorage } from '../cloud/storage'
 import { useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients } from "../data/ingredientCatalog";
 import {
   activePersonalRecipes,
-  addPrivateIngredient,
   exportPersonalRecipeLibrary,
   personalIngredientCatalog,
   removePersonalRecipe,
@@ -291,11 +291,9 @@ export function PersonalRecipeForm({
           .slice(0, 45) || "custom";
       const id = `ingredient-private-${slug}-${suffix}`;
       const variantId = `variant-private-${slug}-${suffix}`;
-      const next = addPrivateIngredient(appStorage(), library, {
-        id,
-        variantId,
-        name,
-        unit: ingredients[index].unit,
+      const next = saveIngredientDefinition(appStorage(), canonicalIngredients, {
+        id, displayName: name, aliases: [], baseUnit: ingredients[index].unit,
+        variants: [{ id: variantId, label: 'Household default', form: 'household-defined' }],
       });
       onSaved(next);
       updateRow(index, { ingredientId: id, variantId });

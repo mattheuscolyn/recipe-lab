@@ -862,11 +862,9 @@ export function personalIngredientCatalog(
   canonical: CanonicalIngredient[],
 ): CanonicalIngredient[] {
   const library = personalRecipeLibrarySchema.parse(libraryValue);
-  const canonicalIds = new Set(canonical.map(({ id }) => id));
-  return [
-    ...canonical,
-    ...library.customIngredients.filter(({ id }) => !canonicalIds.has(id)),
-  ];
+  const byId = new Map(canonical.map((ingredient) => [ingredient.id, ingredient]));
+  for (const ingredient of library.customIngredients) byId.set(ingredient.id, ingredient);
+  return [...byId.values()];
 }
 
 export function importedRecipeToPersonalInput(

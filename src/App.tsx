@@ -3,6 +3,7 @@ import './App.css'
 import './workspace.css'
 import { appStorage } from './cloud/storage'
 import { PersonalRecipeForm } from './components/PersonalRecipeForm'
+import { IngredientsPage } from './components/IngredientsPage'
 import { PantryLotDialog } from './components/PantryLotDialog'
 import { PreparedRemainders } from './components/WeeklyCooking'
 import { AcceptedWeekGrocery } from './components/AcceptedWeekPlan'
@@ -17,7 +18,7 @@ import { emptyPersonalData, loadPersonalData, type PantryLot } from './domain/pe
 import { loadPersonalDataV3, personalDataV3Schema } from './domain/personalDataV3'
 import { formatAmount } from './domain/units'
 
-const sections = [['library', 'My Recipes'], ['plan', 'Plan'], ['pantry', 'Pantry'], ['grocery', 'Grocery']] as const
+const sections = [['library', 'My Recipes'], ['plan', 'Plan'], ['pantry', 'Pantry'], ['grocery', 'Grocery'], ['ingredients', 'Ingredients']] as const
 type Section = typeof sections[number][0]
 const todayIso = () => {
   const date = new Date()
@@ -123,6 +124,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
       <CuratedLibrary/>
     </main> : null}
     {section === 'plan' ? <V3PlannerPreview current={current} pantryLots={pantry} operations={operations} onOperations={updateOperations} weekStart={weekStart} onWeekChange={setWeekStart} onGrocery={() => setSection('grocery')} onManageRecipes={() => setSection('library')}/> : null}
+    {section === 'ingredients' && <IngredientsPage/>}
     {section === 'pantry' ? <main className="content-page pantry-page">
       <div className="page-heading">
         <div><h1>Pantry</h1><p>Track what you have and what to use soon.</p></div>
@@ -184,7 +186,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
         <div className="section-jumps"><button type="button" onClick={() => setSection('plan')}>← Weekly Plan</button><button type="button" onClick={() => setSection('pantry')}>Manage Pantry</button></div></div>
         <WeekNavigation weekStart={weekStart} onChange={setWeekStart}/>
       </section>
-      <AcceptedWeekGrocery envelope={generatedPlanForWeek} operations={operations} pantry={pantry} onUpdate={updateOperations}/>
+      <AcceptedWeekGrocery envelope={generatedPlanForWeek} operations={operations} pantry={pantry} onUpdate={updateOperations} onManagePrices={() => setSection('ingredients')}/>
     </main> : null}
     {section === 'grocery' && !generatedPlanForWeek ? <main className="content-page grocery-page"><section className="page-heading compact">
       <div><h1>Grocery list</h1><p>Save a week from Plan to build a shopping list that accounts for your pantry.</p><button type="button" onClick={() => setSection('plan')}>Open Plan</button></div>

@@ -27,3 +27,13 @@ Package validation rejects an offer whose package quantity has the wrong dimensi
 `validateCatalog` validates each contract and then checks cross-record references, duplicate IDs/slugs, variant ownership, and dimensional compatibility. Unknown canonical IDs and invalid units fail application import through `assertCatalog`.
 
 Breaking evolution requires `schemaVersion: 3`, migration fixtures, rollback documentation, and retention of original source facts.
+
+## Private ingredients and package prices
+
+The signed-in app stores ingredient definitions and kitchen-only overrides in `customIngredients` on `recipe-lab.personal-recipes.v1`. An override uses the shared ingredient ID and retains any referenced variant IDs. Renames preserve identity. The editor checks saved recipes and their revisions, pantry records, plans, and prices before removing ingredients or variants. A compatible base-unit change preserves existing quantities in their original units.
+
+The workspace record `recipe-lab.local-prices.v1` stays an array. Its original price rows still load. Edited and new rows can hold a stable option ID, an ingredient and variant, a purchased package quantity and price in USD, retailer, observed date, product URL, optional promotion terms, and a preferred flag. A package can supply a separate usable quantity with a measured, label-reported, or estimated basis and an explanation. A package with missing or incompatible yield stays visible for review and has no usable planning price. Promotion terms are descriptive and do not affect the checkout calculation.
+
+Unknown fields and imported reference observations survive edits and backups. Observations without an active ingredient/variant price mapping remain in the reference list. Existing imported quantities used as recipe equivalents are kept alongside purchased sizes when the supplied product name gives an explicit size and the original conversion note documents the equivalence. Checkout rounds up to whole packages, while proportional cost uses the quantity needed after pantry deductions.
+
+Both records use the existing account-scoped compare-before-write RPC. No database migration or new storage key is required.
