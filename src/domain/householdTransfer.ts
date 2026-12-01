@@ -1,3 +1,5 @@
+import { recipePhotosKey } from '../cloud/storage'
+import { recipePhotosSchema } from '../cloud/recipePhotos'
 import { curationKey, personalNotesKey } from '../cloud/storage'
 import { curationSchema, recipeNotesSchema } from './recipeNotes'
 import { z } from 'zod'
@@ -19,6 +21,7 @@ const validators: Record<string, (raw: string) => unknown> = {
   [ACCEPTED_WEEK_PLAN_KEY]: (raw) => validatePlan.parse(JSON.parse(raw)),
   [ACCEPTED_WEEK_PLAN_PENDING_KEY]: (raw) => validatePlan.parse(JSON.parse(raw)),
   [curationKey]: (raw) => curationSchema.parse(JSON.parse(raw)),
+  [recipePhotosKey]: (raw) => recipePhotosSchema.parse(JSON.parse(raw)),
   [personalNotesKey]: (raw) => recipeNotesSchema.parse(JSON.parse(raw)),
   [WEEKLY_OPERATIONS_KEY]: (raw) => weeklyOperationsSchema.parse(JSON.parse(raw)),
   'recipe-lab.local-prices.v1': (raw) => localPriceSchema.array().parse(JSON.parse(raw)),

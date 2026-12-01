@@ -1,9 +1,10 @@
 import { assertCatalog } from '../domain/catalogValidation'
 import type { UnitCode } from '../domain/catalog'
-import { expandedIngredients, expandedRecipes } from './expandedCatalog'
+import { expandedRecipes } from './expandedCatalog'
 
-const variant = (id: string, label: string, form = label.toLowerCase()) => ({ id: `variant-${id}`, label, form })
-const ingredient = (id: string, displayName: string, baseUnit: UnitCode, variants = [variant(`${id}-default`, 'Standard')], aliases: string[] = []) => ({ id: `ingredient-${id}`, displayName, baseUnit, aliases, variants })
+import { pilotIngredients, packageOffers as offers } from './baseIngredients'
+import { expandedIngredients } from './expandedIngredients'
+
 const amount = (value: number, unit: UnitCode, approximate = false) => ({ amount: value, unit, approximate })
 const requirement = (id: string, originalText: string, ingredientId: string, variantId: string, quantity: ReturnType<typeof amount> | null, options: { preparation?: string; optional?: boolean; nonQuantified?: 'to-taste' | 'as-needed' | 'for-serving'; confidence?: 'reviewed' | 'needs-review'; reviewNote?: string; approximate?: boolean; sourceRange?: { min: number; max: number; unit: UnitCode }; sourceQuantity?: ReturnType<typeof amount>; alternatives?: { label: string; ingredientId: string; variantId: string; quantity: ReturnType<typeof amount> | null }[]; sourcePackage?: { count: number; netQuantityEach: ReturnType<typeof amount>; usableQuantityEach: ReturnType<typeof amount> | null; yieldAssumption: string | null } } = {}) => ({
   id: `requirement-${id}`, sourceLineId: `source-line-${id}`, originalText, canonicalIngredientId: `ingredient-${ingredientId}`, variantId: `variant-${variantId}`, quantity: options.approximate && quantity ? { ...quantity, approximate: true } : quantity, sourceQuantity: options.sourceQuantity ?? null,
@@ -14,16 +15,6 @@ const requirement = (id: string, originalText: string, ingredientId: string, var
 })
 const mealYield = (servings: number, label: string, range: { min: number; max: number } | null = null, assumption: string | null = null) => ({ source: { kind: 'meal-servings' as const, amount: range ? null : servings, range, unit: 'servings', label }, planningServings: { default: servings, range, assumption } })
 const countYield = (amountValue: number, unit: string, label: string, planningServings: number, assumption: string) => ({ source: { kind: 'countable-output' as const, amount: amountValue, range: null, unit, label }, planningServings: { default: planningServings, range: null, assumption } })
-
-const ingredients = [
-  ingredient('olive-oil','Olive oil','cup',[variant('olive-oil-extra-virgin','Extra-virgin','liquid')],['EVOO']), ingredient('vegetable-oil','Vegetable oil','tbsp'), ingredient('onion','Onion','item',[variant('onion-yellow','Yellow','whole'),variant('onion-white','White','whole'),variant('onion-red','Red','whole')]),
-  ingredient('garlic','Garlic','clove',[variant('garlic-fresh-clove','Fresh clove','fresh')]), ingredient('jalapeno','Jalapeño','item'), ingredient('black-beans','Black beans','g',[variant('black-beans-canned','Canned with liquid','canned')]), ingredient('diced-tomatoes','Diced tomatoes','g',[variant('diced-tomatoes-fire-roasted','Fire-roasted canned','canned'),variant('diced-tomatoes-canned','Canned','canned')]),
-  ingredient('cumin','Ground cumin','tsp'), ingredient('oregano','Oregano','tsp',[variant('oregano-dried','Dried','dried')]), ingredient('paprika','Paprika','tsp',[variant('paprika-smoked','Smoked','dried'),variant('paprika-plain','Plain','dried')]), ingredient('chipotle-powder','Chipotle powder','tsp'), ingredient('salt','Salt','tsp',[variant('salt-table','Table salt','fine'),variant('salt-sea','Sea salt','fine'),variant('salt-unspecified','Unspecified salt','unknown')]),
-  ingredient('egg','Egg','item',[variant('egg-large','Large','whole')]), ingredient('milk','Milk','cup'), ingredient('butter','Butter','g',[variant('butter-unsalted','Unsalted','melted'),variant('butter-salted','Salted','softened')]), ingredient('flour','All-purpose flour','g'), ingredient('baking-powder','Baking powder','tsp'), ingredient('sugar','Granulated sugar','g'), ingredient('malted-milk-powder','Malted milk powder','cup'), ingredient('blueberries','Blueberries','item',[variant('blueberries-fresh-or-frozen','Fresh or frozen','whole')]),
-  ingredient('carrot','Carrot','item'), ingredient('celery','Celery','item',[variant('celery-rib','Rib','whole')]), ingredient('tomato-paste','Tomato paste','tbsp'), ingredient('thyme','Thyme','tbsp',[variant('thyme-fresh','Fresh leaves','fresh'),variant('thyme-dried','Dried','dried')]), ingredient('rosemary','Rosemary','tsp',[variant('rosemary-fresh','Fresh leaves','fresh'),variant('rosemary-dried','Dried','dried')]), ingredient('red-pepper-flakes','Red pepper flakes','pinch'), ingredient('vegetable-broth','Vegetable broth','cup'), ingredient('cannellini-beans','Cannellini beans','cup',[variant('cannellini-cooked','Cooked and drained','cooked')],['white kidney beans']), ingredient('kale','Kale','cup',[variant('kale-fresh','Fresh chopped leaves','fresh')]), ingredient('lemon-juice','Lemon juice','tbsp',[variant('lemon-juice-fresh','Fresh','liquid')]), ingredient('parmesan','Parmesan','item',[variant('parmesan-grated','Grated','grated')]),
-  ingredient('lentils','Lentils','cup',[variant('lentils-brown-green-dry','Brown or green, dry','dried')]), ingredient('curry-powder','Curry powder','tsp'), ingredient('water','Water','cup'), ingredient('black-pepper','Black pepper','tsp',[variant('black-pepper-ground','Freshly ground','ground')]), ingredient('collard-greens','Collard greens','cup',[variant('collard-greens-fresh','Fresh chopped','fresh')]), ingredient('spinach','Spinach','cup',[variant('spinach-fresh','Fresh leaves','fresh')]),
-  ingredient('coriander','Coriander','tbsp',[variant('coriander-fresh','Fresh leaves','fresh'),variant('coriander-ground','Ground','ground')],['cilantro']), ingredient('lime','Lime','item',[variant('lime-whole','Whole','whole')]), ingredient('sunflower-oil','Sunflower oil','tbsp'), ingredient('red-pepper','Red bell pepper','item'), ingredient('red-chilli','Red chilli','item'), ingredient('chickpeas','Chickpeas','g',[variant('chickpeas-canned-drained','Canned, drained','canned')]),
-]
 
 const recipes = [
   {
@@ -53,10 +44,7 @@ const recipes = [
   },
 ]
 
-const offer = (id: string, ingredientId: string, variantId: string, packageQuantity: ReturnType<typeof amount>, totalPrice: number, usableYield: ReturnType<typeof amount> | null = null, conversionNote: string | null = null) => ({ id:`offer-${id}`,canonicalIngredientId:`ingredient-${ingredientId}`,variantId:`variant-${variantId}`,packageQuantity,usableYield,conversionNote,totalPrice,currency:'USD',retailer:'Pilot estimate fixture',sourceUrl:null,observedAt:'2026-11-13',estimate:true })
-const offers = [offer('olive-oil-16oz','olive-oil','olive-oil-extra-virgin',amount(16,'fl_oz'),9.99),offer('garlic-head','garlic','garlic-fresh-clove',amount(1,'head'),.89,amount(10,'clove',true)),offer('black-beans-15oz','black-beans','black-beans-canned',amount(15,'oz_mass'),1.09),offer('tomatoes-fire-15oz','diced-tomatoes','diced-tomatoes-fire-roasted',amount(15,'oz_mass'),1.49),offer('tomatoes-28oz','diced-tomatoes','diced-tomatoes-canned',amount(28,'oz_mass'),1.79),offer('broth-32floz','vegetable-broth','vegetable-broth-default',amount(32,'fl_oz'),2.49),offer('lentils-1lb','lentils','lentils-brown-green-dry',amount(1,'lb'),1.89,amount(2.5,'cup',true),'Development assumption: one pound of dry lentils yields approximately 2.5 cups by volume.'),offer('flour-5lb','flour','flour-default',amount(5,'lb'),5.99),offer('milk-half-gallon','milk','milk-default',amount(64,'fl_oz'),3.79),offer('chickpeas-410g','chickpeas','chickpeas-canned-drained',amount(410,'g'),1.19,amount(240,'g',true),'Development assumption: a 410g net can yields approximately 240g drained chickpeas.')]
-
-export const pilotCatalog = assertCatalog({ ingredients: [...ingredients, ...expandedIngredients], recipes: [...recipes, ...expandedRecipes], offers })
+export const pilotCatalog = assertCatalog({ ingredients: [...pilotIngredients, ...expandedIngredients], recipes: [...recipes, ...expandedRecipes], offers })
 export const canonicalIngredients = pilotCatalog.ingredients
 export const pilotRecipes = pilotCatalog.recipes
 export const packageOffers = pilotCatalog.offers

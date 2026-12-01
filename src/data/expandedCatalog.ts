@@ -1,7 +1,6 @@
+export { expandedIngredients } from './expandedIngredients'
 import type { UnitCode } from '../domain/catalog'
 
-const variant = (id: string, label: string, form = label.toLowerCase()) => ({ id: `variant-${id}`, label, form })
-const ingredient = (id: string, displayName: string, baseUnit: UnitCode, variants = [variant(`${id}-default`, 'Standard')], aliases: string[] = []) => ({ id: `ingredient-${id}`, displayName, baseUnit, aliases, variants })
 const amount = (value: number, unit: UnitCode, approximate = false) => ({ amount: value, unit, approximate })
 type RequirementOptions = {
   preparation?: string
@@ -34,80 +33,6 @@ const mealYield = (servings: number, label = `${servings} servings`, range: { mi
 const countYield = (output: number, unit: string, planningServings: number, assumption: string) => ({ source: { kind: 'countable-output' as const, amount: output, range: null, unit, label: `${output} ${unit}` }, planningServings: { default: planningServings, range: null, assumption } })
 const source = (url: string, rating: number | null, reviewCount: number | null, rationale: string, author: string | null = 'Beth Moncel') => ({ publisher: 'Budget Bytes', author, url, checkedAt: '2026-11-13', selectionRationale: rationale, rating, reviewCount })
 const review = { status: 'source-reviewed' as const, reviewedAt: '2026-11-13', ingredientCompletenessReviewed: true as const, methodIndependentlyWritten: true as const }
-
-export const expandedIngredients = [
-  ingredient('chili-powder','Chili powder','tbsp'),
-  ingredient('onion-powder','Onion powder','tsp'),
-  ingredient('garlic-powder','Garlic powder','tsp'),
-  ingredient('cayenne','Cayenne pepper','tsp'),
-  ingredient('bell-pepper','Bell pepper','item',[variant('bell-pepper-any','Any color','fresh'),variant('bell-pepper-red','Red','fresh')]),
-  ingredient('chicken-breast','Chicken breast','lb',[variant('chicken-breast-boneless-skinless','Boneless, skinless','raw')]),
-  ingredient('chicken-thigh','Chicken thigh','lb',[variant('chicken-thigh-boneless-skinless','Boneless, skinless','raw')]),
-  ingredient('cooking-oil','Cooking oil','tbsp',[variant('cooking-oil-neutral','Neutral','liquid')]),
-  ingredient('tortilla','Flour tortilla','item',[variant('tortilla-flour','Flour','packaged')]),
-  ingredient('sour-cream','Sour cream','cup'),
-  ingredient('grape-tomato','Grape tomato','item',[variant('grape-tomato-fresh','Fresh','fresh')]),
-  ingredient('heavy-cream','Heavy cream','cup'),
-  ingredient('pesto','Pesto','cup'),
-  ingredient('soy-sauce','Soy sauce','cup'),
-  ingredient('sesame-oil','Sesame oil','tbsp',[variant('sesame-oil-toasted','Toasted','liquid')]),
-  ingredient('sriracha','Sriracha','tbsp'),
-  ingredient('brown-sugar','Brown sugar','tbsp'),
-  ingredient('cabbage','Green cabbage','head',[variant('cabbage-green','Green','fresh')]),
-  ingredient('green-onion','Green onion','item'),
-  ingredient('ground-beef','Ground beef','lb',[variant('ground-beef-lean','Lean','raw')]),
-  ingredient('ginger','Fresh ginger','tbsp',[variant('ginger-fresh-grated','Fresh grated','fresh')]),
-  ingredient('sesame-seed','Sesame seeds','tbsp'),
-  ingredient('tomato-sauce','Tomato sauce','oz_mass',[variant('tomato-sauce-canned','Canned','canned')]),
-  ingredient('beef-broth','Beef broth','cup'),
-  ingredient('pasta','Dry pasta','lb',[variant('pasta-shells','Shells','dried'),variant('pasta-penne','Penne','dried'),variant('pasta-any','Any shape','dried')]),
-  ingredient('cheddar','Cheddar cheese','cup',[variant('cheddar-shredded','Shredded','shredded')]),
-  ingredient('relish','Relish','tbsp',[variant('relish-hot-dog','Hot dog relish','prepared')]),
-  ingredient('corn','Corn','cup',[variant('corn-frozen','Frozen','frozen')]),
-  ingredient('taco-seasoning','Taco seasoning','tbsp'),
-  ingredient('cream-cheese','Cream cheese','oz_mass'),
-  ingredient('ciabatta-roll','Ciabatta roll','item'),
-  ingredient('mozzarella','Mozzarella cheese','cup',[variant('mozzarella-shredded','Shredded','shredded')]),
-  ingredient('feta','Feta cheese','oz_mass'),
-  ingredient('banana','Banana','cup',[variant('banana-mashed','Mashed','mashed'),variant('banana-whole','Whole','whole')]),
-  ingredient('vanilla','Vanilla extract','tsp'),
-  ingredient('flaxseed','Ground flaxseed','cup'),
-  ingredient('walnut','Walnuts','cup',[variant('walnut-chopped','Chopped','chopped')]),
-  ingredient('cucumber','Cucumber','item'),
-  ingredient('kalamata-olive','Kalamata olives','cup',[variant('kalamata-olive-pitted','Pitted','prepared')]),
-  ingredient('parsley','Parsley','item',[variant('parsley-fresh-bunch','Fresh bunch','fresh')]),
-  ingredient('rice-vinegar','Rice vinegar','tbsp'),
-  ingredient('cornstarch','Cornstarch','tbsp'),
-  ingredient('tempeh','Tempeh','oz_mass'),
-  ingredient('jasmine-rice','Jasmine rice','cup',[variant('jasmine-rice-cooked','Cooked','cooked')]),
-  ingredient('broccoli','Broccoli','lb',[variant('broccoli-fresh','Fresh','fresh'),variant('broccoli-frozen','Frozen florets','frozen')]),
-  ingredient('salsa','Salsa','oz_mass'),
-  ingredient('tuna','Tuna','oz_mass',[variant('tuna-canned-water','Canned in water','canned')]),
-  ingredient('mayonnaise','Mayonnaise','cup'),
-  ingredient('bacon','Bacon','item',[variant('bacon-slice','Slice','raw')]),
-  ingredient('ground-turkey','Ground turkey','lb'),
-  ingredient('ranch-seasoning','Ranch seasoning','tbsp'),
-  ingredient('cheese-slice','Cheese slice','item'),
-  ingredient('hamburger-bun','Hamburger bun','item'),
-  ingredient('tomato','Tomato','item',[variant('tomato-fresh','Fresh','fresh')]),
-  ingredient('lettuce','Lettuce leaf','item'),
-  ingredient('tofu','Tofu','oz_mass',[variant('tofu-firm','Firm','fresh')]),
-  ingredient('turmeric','Ground turmeric','tsp'),
-  ingredient('tomatoes-green-chiles','Diced tomatoes with green chiles','oz_mass',[variant('tomatoes-green-chiles-canned','Canned','canned')]),
-  ingredient('oats','Old-fashioned oats','cup'),
-  ingredient('cinnamon','Ground cinnamon','tsp'),
-  ingredient('chia-seed','Chia seeds','tbsp'),
-  ingredient('mushroom','Mushrooms','oz_mass',[variant('mushroom-fresh','Fresh','fresh')]),
-  ingredient('snap-pea','Sugar snap peas','oz_mass'),
-  ingredient('chicken-broth','Chicken broth','cup'),
-  ingredient('pork-chop','Pork loin chop','item',[variant('pork-chop-boneless','Boneless center-cut','raw')]),
-  ingredient('salmon','Salmon','oz_mass',[variant('salmon-canned-pink','Canned pink','canned')]),
-  ingredient('breadcrumb','Plain breadcrumbs','tbsp'),
-  ingredient('bread','Bread slice','item',[variant('bread-sturdy-slice','Sturdy slice','baked')]),
-  ingredient('avocado','Avocado','item'),
-  ingredient('lemon','Lemon','item',[variant('lemon-whole','Whole','whole')]),
-  ingredient('frozen-spinach','Frozen spinach','oz_mass',[variant('frozen-spinach-cut','Cut','frozen')]),
-]
 
 export const expandedRecipes = [
   {

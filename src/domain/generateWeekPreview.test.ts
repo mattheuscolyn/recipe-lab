@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { canonicalIngredients } from '../data/pilotCatalog'
 import { buildGenerateWeekPreviewRequest, generateWeekConfigurationFingerprint, localDateTimeToIso, previewCatalog } from './generateWeekPreview'
+import { g3aSyntheticRecipes, g3aSyntheticServiceAssessments } from './g3aWeekFixtures'
 import { generateWeekDraft } from './weekGeneratorV3'
 
 const configuration = {
   weekStart: '2027-06-07',
   timeZone: 'America/Los_Angeles',
   mode: 'demo' as const,
+  personalRecipes: g3aSyntheticRecipes,
+  personalAssessments: g3aSyntheticServiceAssessments,
   includedMeals: { breakfast: true, lunch: true, dinner: true },
   portions: { breakfast: 2, lunch: 2, dinner: 2 },
   sundayPrep: true,
@@ -31,7 +34,7 @@ describe('interactive Generate Week request builder', () => {
   })
 
   it('captures two-person preference conflicts without turning unknowns into likes', () => {
-    const recipeId = previewCatalog('demo').recipes[0].identity.recipeId
+    const recipeId = g3aSyntheticRecipes[0].identity.recipeId
     const request = buildGenerateWeekPreviewRequest({ ...configuration, householdVotes: { [recipeId]: { personA: 'like', personB: 'dislike' } } })
     expect(request.preferences.householdRecipePreferences).toContainEqual({ recipeId, likedVotes: 1, dislikedVotes: 1, unknownVotes: 0 })
     const unknown = buildGenerateWeekPreviewRequest({ ...configuration, householdVotes: { [recipeId]: { personA: 'unknown', personB: 'unknown' } } })
@@ -41,12 +44,12 @@ describe('interactive Generate Week request builder', () => {
   it('fingerprints every planning input deterministically for stale-draft detection', () => {
     expect(generateWeekConfigurationFingerprint(configuration)).toBe(generateWeekConfigurationFingerprint(structuredClone(configuration)))
     expect(generateWeekConfigurationFingerprint(configuration)).not.toBe(generateWeekConfigurationFingerprint({ ...configuration, portions: { ...configuration.portions, dinner: 3 } }))
-    expect(generateWeekConfigurationFingerprint(configuration)).not.toBe(generateWeekConfigurationFingerprint({ ...configuration, householdVotes: { [previewCatalog('demo').recipes[0].identity.recipeId]: { personA: 'like', personB: 'unknown' } } }))
+    expect(generateWeekConfigurationFingerprint(configuration)).not.toBe(generateWeekConfigurationFingerprint({ ...configuration, householdVotes: { [g3aSyntheticRecipes[0].identity.recipeId]: { personA: 'like', personB: 'unknown' } } }))
   })
 
   it('keeps the real production catalog empty until authorized revisions are eligible', () => {
-    expect(previewCatalog('real').productionEligibleCount).toBe(0)
-    const request = buildGenerateWeekPreviewRequest({ ...configuration, mode: 'real' })
+    expect(previewCatalog('real').personalEligibleCount).toBe(0)
+    const request = buildGenerateWeekPreviewRequest({ ...configuration, mode: 'real', personalRecipes: [], personalAssessments: [] })
     const draft = generateWeekDraft({ request, ingredients: canonicalIngredients, options: { maxCompleteSolutions: 1, maxSearchNodes: 100 } })
     expect(draft.status).toBe('incomplete')
     expect(draft.meals.filter(({ status }) => status === 'planned')).toHaveLength(0)

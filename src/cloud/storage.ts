@@ -1,6 +1,7 @@
 export const personalNotesKey = 'recipe-lab.personal-recipe-notes.v1'
 export const curationKey = 'recipe-lab.recipe-curation.v1'
 export const migrationReceiptKey = 'recipe-lab.cloud-import.v1'
+export const recipePhotosKey = 'recipe-lab.recipe-photos.v1'
 export const sharedRatingsKey = 'recipe-lab.shared-ratings.read-only'
 
 export const householdKeys = [
@@ -10,7 +11,7 @@ export const householdKeys = [
   'recipe-lab.weekly-operations.v1', 'recipe-lab.local-prices.v1',
   'recipe-lab.household-prep-reviews.v1', 'recipe-lab.household-settings.v1',
   'recipe-lab.eating-history.v1', 'recipe-lab.generated-grocery-checks.v1',
-  'recipe-lab.prep-checklist.v1', curationKey,
+  'recipe-lab.prep-checklist.v1', curationKey, recipePhotosKey,
 ] as const
 
 export const privateKeys = ['recipe-lab.recipe-feedback.v1', personalNotesKey, migrationReceiptKey] as const
@@ -29,7 +30,9 @@ export function browserStorage(): Storage {
 
 let accountStorage: CloudStorage | null = null
 export function appStorage(): Storage {
-  return accountStorage ?? browserStorage()
+  if (accountStorage) return accountStorage
+  if (import.meta.env.MODE === 'test') return browserStorage()
+  throw new Error('Sign in to access recipe data.')
 }
 export function activateAccountStorage(storage: CloudStorage | null) {
   accountStorage = storage

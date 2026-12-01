@@ -120,7 +120,8 @@ try {
   console.log(JSON.stringify({ accepted: result.recipes.length, counts, byPublisher: Object.fromEntries(Object.entries(Object.groupBy(result.recipes, (recipe) => recipe.source.publisher)).map(([publisher, rows]) => [publisher, rows.length])) }, null, 2))
   if (mode === '--write') {
     const rows = (items) => items.map((item) => '    ' + JSON.stringify(item)).join(',\n')
-    await writeFile('src/data/bulkRecipeBatch.json', `{\n  "recipes": [\n${rows(result.recipes)}\n  ],\n  "ingredients": [\n${rows(result.ingredients)}\n  ]\n}\n`)
+    await writeFile('src/data/bulkRecipeBatch.json', `{\n  "recipes": [\n${rows(result.recipes)}\n  ]\n}\n`)
+    await writeFile('src/data/bulkIngredientDefinitions.json', `[\n${rows(result.ingredients)}\n]\n`)
     await writeFile('docs/data/BULK_RECIPE_IMPORT.json', JSON.stringify({ checkedAt, counts, decisions: [...rejects, ...result.decisions] }, null, 2) + '\n')
   }
 } finally { await server.close() }

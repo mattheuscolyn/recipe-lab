@@ -1,3 +1,4 @@
+import { RecipeThumbnail } from './RecipeThumbnail';
 import { appStorage } from '../cloud/storage'
 import { confirmGroceryPurchase, groceryPurchaseKey, outstandingShoppingDemand, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
 import type { PantryLot } from "../domain/personalData";
@@ -9,7 +10,7 @@ import type { AcceptedWeekPlanEnvelope } from "../domain/weekDraftAcceptanceV3";
 import type { SavedWeekEdit } from "../domain/savedWeekEdits";
 import { MealFeedback } from "./MealFeedback";
 import { BasketEstimate } from "./BasketEstimate";
-import { libraryIngredients } from "../data/recipeLibrary";
+import { libraryIngredients } from "../data/ingredientCatalog";
 import { inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
 
 const CHECKS_KEY = "recipe-lab.generated-grocery-checks.v1";
@@ -143,7 +144,7 @@ export function AcceptedWeekCalendar({
                   {item?.status === "planned" ? (
                     <>
                       <strong>
-                        {recipe?.identity.emoji}{" "}
+                        {recipe ? <RecipeThumbnail recipeId={recipe.identity.recipeId}/> : null}
                         {recipe?.identity.title ?? "Saved recipe"}
                       </strong>
                       <small>

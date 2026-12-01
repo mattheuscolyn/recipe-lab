@@ -1,15 +1,15 @@
+import { RecipeThumbnail } from './RecipeThumbnail';
+import { readRecipePhoto, saveRecipePhoto, uploadRecipePhoto } from '../cloud/recipePhotos';
 import { RecipeNotes } from './RecipeNotes';
 import { isInPlanningCollection, setRecipeInCollection } from '../domain/recipeNotes';
 import { fetchRecipeSource, parseRecipeSource, recipeSourceUrl, sourceNutritionFields, type SourceNutrition } from '../domain/recipeUrlImport';
-import { appStorage, usingCloudStorage } from '../cloud/storage'
+import { appStorage } from '../cloud/storage'
 import { useRef, useState } from "react";
-import { libraryIngredients as canonicalIngredients, libraryRecipes as pilotRecipes } from "../data/recipeLibrary";
+import { libraryIngredients as canonicalIngredients } from "../data/ingredientCatalog";
 import {
   activePersonalRecipes,
   addPrivateIngredient,
   exportPersonalRecipeLibrary,
-  importedRecipeToPersonalInput,
-  importPersonalRecipeLibrary,
   personalIngredientCatalog,
   removePersonalRecipe,
   savePersonalRecipeRevision,
@@ -43,12 +43,11 @@ type Row = {
   optional: boolean;
   originalText: string | null;
 };
-const firstIngredient = canonicalIngredients[0];
 const newRow = (): Row => ({
-  ingredientId: firstIngredient.id,
-  variantId: firstIngredient.variants[0].id,
-  amount: 1,
-  unit: firstIngredient.baseUnit,
+  ingredientId: "",
+  variantId: "",
+  amount: null,
+  unit: "item",
   optional: false,
   originalText: null,
 });
@@ -66,7 +65,6 @@ export function PersonalRecipeForm({
 }) {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [importedId, setImportedId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -77,7 +75,11 @@ export function PersonalRecipeForm({
   const [servings, setServings] = useState(0);
   const [activeMinutes, setActiveMinutes] = useState<number | null>(null);
   const [totalMinutes, setTotalMinutes] = useState(0);
-  const [inPlan, setInPlan] = useState(false);
+  const [inPlan, setInPlan] = useState(true);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoCredit, setPhotoCredit] = useState("");
+  const [photoPermission, setPhotoPermission] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [sourceJson, setSourceJson] = useState("");
   const [nutrients, setNutrients] = useState<SourceNutrition>({});
   const [nutritionConfirmed, setNutritionConfirmed] = useState(false);
@@ -90,14 +92,11 @@ export function PersonalRecipeForm({
   const [ingredientQueries, setIngredientQueries] = useState<
     Record<number, string>
   >({});
-  const [libraryQuery, setLibraryQuery] = useState("");
-  const [visibleImports, setVisibleImports] = useState(24);
   const [message, setMessage] = useState<string | null>(null);
   const ingredientCatalog = personalIngredientCatalog(
     library,
     canonicalIngredients,
   );
-  const importedSource = pilotRecipes.find(({ id }) => id === (importedId ?? editingId));
 
   const updateRow = (index: number, patch: Partial<Row>) =>
     setIngredients((current) =>
@@ -120,8 +119,10 @@ export function PersonalRecipeForm({
     setReportedTimes(undefined);
     setNutrients({});
     setNutritionConfirmed(false);
-    setInPlan(false);
-    setImportedId(null);
+    setInPlan(true);
+    setPhotoFile(null);
+    setPhotoCredit("");
+    setPhotoPermission(false);
     setEditingId(null);
     setTitle("");
     setDescription("");
@@ -138,7 +139,6 @@ export function PersonalRecipeForm({
     setIngredientQueries({});
   };
   const startEdit = (personalRecipeId: string) => {
-    setImportedId(null);
     const record = library.recipes.find(
       (item) => item.personalRecipeId === personalRecipeId,
     )!;
@@ -146,6 +146,7 @@ export function PersonalRecipeForm({
       ({ recipe }) => recipe.identity.revisionId === record.activeRevisionId,
     )!.input;
     setEditingId(personalRecipeId);
+    setPhotoCredit(readRecipePhoto(personalRecipeId)?.attribution ?? "");
     setInPlan(isInPlanningCollection(personalRecipeId));
     setReportedTimes(active.reportedTimes);
     setNutrients(active.reportedNutrition ?? {});
@@ -171,38 +172,6 @@ export function PersonalRecipeForm({
     setMessage(null);
     setOpen(true);
   };
-  const startImportedReview = (recipeId: string) => {
-    const input = importedRecipeToPersonalInput(
-      pilotRecipes.find(({ id }) => id === recipeId)!,
-      new Date().toISOString(),
-    );
-    setEditingId(null);
-    setImportedId(recipeId);
-    setInPlan(true);
-    setNutrients({});
-    setNutritionConfirmed(false);
-    setReportedTimes(undefined);
-    setTitle(input.title);
-    setDescription(input.description);
-    setSourceUrl(input.sourceUrl ?? "");
-    setNotes(input.notes);
-    setStorageNotes("");
-    setEmoji(input.emoji);
-    setServings(input.servings);
-    setActiveMinutes(input.activeMinutes);
-    setTotalMinutes(input.totalMinutes);
-    setRoles([...input.mealRoles]);
-    setIngredients(
-      input.ingredients.map((item) => ({
-        ...item,
-        originalText: item.originalText ?? null,
-      })),
-    );
-    setConfirmed(false);
-    setIngredientQueries({});
-    setMessage(null);
-    setOpen(true);
-  };
   const download = (contents: string, name: string) => {
     const url = URL.createObjectURL(
       new Blob([contents], { type: "application/json" }),
@@ -213,7 +182,8 @@ export function PersonalRecipeForm({
     anchor.click();
     URL.revokeObjectURL(url);
   };
-  const save = () => {
+  const save = async () => {
+    setSaving(true);
     try {
       const storage = appStorage();
       const now = new Date().toISOString();
@@ -227,8 +197,12 @@ export function PersonalRecipeForm({
           recipe.identity.revisionId === existing.activeRevisionId,
       )?.input;
       if (activeMinutes === null) throw new Error("Enter your hands-on time after reviewing the source.");
-      const personalRecipeId = editingId ?? importedId ?? crypto.randomUUID();
-      const referenceUrl = importedSource?.source.url ?? (sourceUrl.trim() ? recipeSourceUrl(sourceUrl.trim()).href : null);
+      const personalRecipeId = editingId ?? crypto.randomUUID();
+      const referenceUrl = sourceUrl.trim() ? recipeSourceUrl(sourceUrl.trim()).href : null;
+      const existingPhoto = readRecipePhoto(personalRecipeId, storage);
+      if (photoFile && !photoPermission) throw new Error("Confirm you have permission to use this photo.");
+      const photo = photoFile ? await uploadRecipePhoto(personalRecipeId, photoFile, photoCredit)
+        : existingPhoto && existingPhoto.attribution !== photoCredit ? { ...existingPhoto, attribution: photoCredit } : null;
       const next = savePersonalRecipeRevision(
         storage,
         library,
@@ -262,6 +236,7 @@ export function PersonalRecipeForm({
         ingredientCatalog,
       );
       setRecipeInCollection(personalRecipeId, inPlan, storage);
+      if (photo) saveRecipePhoto(personalRecipeId, photo, storage);
       onSaved(next);
       setMessage(
         `${title} ${editingId ? "has a new immutable revision" : inPlan ? "was added to your planning collection" : "was saved in your library"}. Storage and leftovers remain unavailable; generated drafts were invalidated.`,
@@ -272,9 +247,9 @@ export function PersonalRecipeForm({
       setMessage(
         error instanceof Error
           ? error.message
-          : "The personal recipe could not be saved locally.",
+          : "The recipe could not be saved.",
       );
-    }
+    } finally { setSaving(false); }
   };
 
   const remove = (personalRecipeId: string) => {
@@ -295,31 +270,7 @@ export function PersonalRecipeForm({
       );
     }
   };
-  const importFile = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      const next = importPersonalRecipeLibrary(
-        appStorage(),
-        library,
-        await file.text(),
-      );
-      onSaved(next);
-      setMessage(
-        "Personal recipes imported with immutable histories preserved. Generated drafts were invalidated.",
-      );
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Import failed safely.",
-      );
-    }
-  };
   const recipes = activePersonalRecipes(library);
-  const enabledIds = new Set(recipes.map(({ identity }) => identity.recipeId));
-  const importedMatches = pilotRecipes.filter((recipe) =>
-    `${recipe.title} ${recipe.category} ${recipe.cuisine} ${recipe.tags.join(" ")} ${recipe.source.publisher} ${recipe.requirements.map(({ originalText }) => originalText).join(" ")}`
-      .toLowerCase()
-      .includes(libraryQuery.trim().toLowerCase()),
-  );
   const addCustom = (index: number, name: string) => {
     try {
       const suffix = crypto.randomUUID().slice(0, 8);
@@ -357,15 +308,6 @@ export function PersonalRecipeForm({
     setReadingSource(true);
     try {
       const url = recipeSourceUrl(sourceUrl.trim());
-      const archived = !pasted && pilotRecipes.find(({ source }) => {
-        const original = new URL(source.url);
-        return original.origin === url.origin && original.pathname.replace(/\/$/, "") === url.pathname.replace(/\/$/, "");
-      });
-      if (archived) {
-        if (library.recipes.some(({ personalRecipeId }) => personalRecipeId === archived.id)) startEdit(archived.id);
-        else { startImportedReview(archived.id); setInPlan(false); }
-        return;
-      }
       const source = pasted ? parseRecipeSource(sourceJson, ingredientCatalog) : await fetchRecipeSource(url.href, ingredientCatalog);
       if (attempt !== sourceAttempt.current) return;
       if (source.title) setTitle(source.title);
@@ -406,13 +348,14 @@ export function PersonalRecipeForm({
         <div className="personal-library-actions">
           <button
             type="button"
+            className="primary"
             onClick={() => {
               reset();
               setOpen(true);
               setMessage(null);
             }}
           >
-            ＋ Add recipe
+            Add recipe
           </button>
           <button
             type="button"
@@ -426,14 +369,6 @@ export function PersonalRecipeForm({
           >
             Export JSON
           </button>
-          <label className="button-like">
-            Import JSON
-            <input
-              type="file"
-              accept="application/json,.json"
-              onChange={(event) => void importFile(event.target.files?.[0])}
-            />
-          </label>
         </div>
         {recoveryError ? (
           <div className="personal-error" role="alert">
@@ -463,7 +398,7 @@ export function PersonalRecipeForm({
               return (
                 <article key={record.personalRecipeId}>
                   <div>
-                    <span>{recipe.identity.emoji}</span>
+                    <RecipeThumbnail recipeId={record.personalRecipeId} showAttribution/>
                     <div>
                       <strong>{recipe.identity.title}</strong>
                       <small>
@@ -527,75 +462,6 @@ export function PersonalRecipeForm({
             })}
           </div>
         ) : null}
-        <details className="imported-recipe-browser"><summary>Browse the imported recipe archive</summary>
-          <div>
-            <div>
-              <p className="eyebrow">Your imported library</p>
-              <h3>Review and enable any of {pilotRecipes.length} recipes.</h3>
-              <p>
-                Existing source facts are prefilled. Confirm only portions,
-                timing, ingredient choices, and fresh meal roles; stored-meal
-                use stays off.
-              </p>
-            </div>
-            <label>
-              Search imported recipes
-              <input
-                value={libraryQuery}
-                onChange={(event) => { setLibraryQuery(event.target.value); setVisibleImports(24); }}
-                placeholder="Recipe, publisher, or ingredient"
-              />
-            </label>
-          </div>
-          <div>
-            {importedMatches.slice(0, visibleImports).map((recipe) => (
-              <article key={recipe.id}>
-                <div>
-                  <span>{recipe.emoji}</span>
-                  <div>
-                    <strong>{recipe.title}</strong>
-                    <small>
-                      {recipe.yield.source.label} · {recipe.times.totalMinutes}{" "}
-                      min · {recipe.source.publisher}
-                    </small>
-                  </div>
-                </div>
-                <details>
-                  <summary>
-                    Review {recipe.requirements.length} ingredient lines
-                  </summary>
-                  <ul>
-                    {recipe.requirements.map((requirement) => (
-                      <li key={requirement.id}>
-                        {requirement.originalText}
-                        {requirement.confidence === "needs-review" ? (
-                          <b> Check choice</b>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                  <a href={recipe.source.url} target="_blank" rel="noreferrer">
-                    Open original source ↗
-                  </a>
-                </details>
-                {enabledIds.has(recipe.id) ? (
-                  <button type="button" onClick={() => startEdit(recipe.id)}>
-                    Enabled · edit
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => startImportedReview(recipe.id)}
-                  >
-                    Review &amp; enable
-                  </button>
-                )}
-              </article>
-            ))}
-            {importedMatches.length > visibleImports ? <button type="button" onClick={() => setVisibleImports((count) => count + 24)}>Show more recipes</button> : null}
-            {!importedMatches.length ? <p>No imported recipes match this search.</p> : null}
-          </div>
-        </details>
         <p className="personal-catalog-note">
           Private ingredients stay in your workspace. Exact compatible units
           consolidate; uncertain conversions remain visible for review.
@@ -611,9 +477,9 @@ export function PersonalRecipeForm({
     >
       <div className="personal-form-heading">
         <div>
-          <p className="eyebrow">{usingCloudStorage() ? "Saved in this kitchen" : "Saved in this browser"}</p>
+          <p className="eyebrow">Your private kitchen</p>
           <h3 id="personal-recipe-title">
-            {editingId ? "Edit personal recipe" : importedSource ? "Review imported recipe" : "Add a personal recipe"}
+            {editingId ? "Edit personal recipe" : "Add a personal recipe"}
           </h3>
         </div>
         <button
@@ -633,12 +499,8 @@ export function PersonalRecipeForm({
           : "Recipe Lab will use the facts you confirm for fresh planning."}{" "}
         Storage notes remain notes until separately safety-reviewed.
       </p>
-      {importedSource ? <p className="personal-boundary">
-        <a href={importedSource.source.url} target="_blank" rel="noreferrer">Open {importedSource.source.publisher} recipe ↗</a>
-        {" · Source yield: "}{importedSource.yield.source.label}. {importedSource.yield.planningServings.assumption} Review the hands-on estimate, which starts at the full recipe time.
-      </p> : null}
       <div className="cycle-fields recipe-url-fields">
-        <label>Recipe source URL <input type="url" value={sourceUrl} readOnly={Boolean(importedSource)} placeholder="https://…" onChange={(event) => {
+        <label>Recipe source URL <input type="url" value={sourceUrl} placeholder="https://…" onChange={(event) => {
           sourceAttempt.current += 1;
           setReadingSource(false);
           setSourceUrl(event.target.value);
@@ -646,7 +508,7 @@ export function PersonalRecipeForm({
           setReportedTimes(undefined);
           setNutrients({});
         }}/></label>
-        {!editingId && !importedSource ? <>
+        {!editingId ? <>
           <button type="button" disabled={!sourceUrl.trim() || readingSource} onClick={() => void readSource(false)}>{readingSource ? "Reading recipe…" : "Prefill from source URL"}</button>
           <details>
             <summary>Paste permitted Recipe structured data</summary>
@@ -727,6 +589,16 @@ export function PersonalRecipeForm({
         </label>)}
         <label className="check-label"><input type="checkbox" disabled={!Object.keys(nutrients).length} checked={nutritionConfirmed} onChange={(event) => setNutritionConfirmed(event.target.checked)}/> I verified these are publisher values per serving</label>
       </details> : null}
+      <fieldset className="cycle-fields recipe-photo-fields" disabled={saving}>
+        <legend>Recipe photo</legend>
+        {editingId ? <RecipeThumbnail recipeId={editingId}/> : null}
+        <label>{editingId ? "Upload or replace photo" : "Upload a photo"}
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setPhotoFile(event.target.files?.[0] ?? null); setPhotoPermission(false); }}/>
+        </label>
+        <small>JPEG, PNG, or WebP up to 5 MB.</small>
+        {photoFile ? <label className="check-label"><input type="checkbox" checked={photoPermission} onChange={(event) => setPhotoPermission(event.target.checked)}/> I own this photo or have permission to use it</label> : null}
+        <label>Photo credit or source (optional)<input maxLength={300} value={photoCredit} onChange={(event) => setPhotoCredit(event.target.value)}/></label>
+      </fieldset>
       <div className="personal-notes">
         <label>
           Recipe notes <span>optional</span>
@@ -962,6 +834,7 @@ export function PersonalRecipeForm({
           className="primary"
           type="button"
           disabled={
+            saving || (photoFile !== null && !photoPermission) ||
             !title.trim() ||
             !description.trim() ||
             !roles.length ||
@@ -969,9 +842,9 @@ export function PersonalRecipeForm({
             !servings || !totalMinutes || activeMinutes === null || totalMinutes < activeMinutes ||
             ingredients.some(({ ingredientId, variantId }) => !ingredientId || !variantId)
           }
-          onClick={save}
+          onClick={() => void save()}
         >
-          {editingId ? "Save new revision" : "Save recipe"}
+          {saving ? "Saving recipe…" : editingId ? "Save new revision" : "Save recipe"}
         </button>
       </div>
     </section>

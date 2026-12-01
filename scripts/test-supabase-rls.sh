@@ -8,5 +8,8 @@ for attempt in {1..25}; do
 done
 run_sql() { docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < "$1"; }
 run_sql supabase/tests/auth_stub.sql
-for migration in supabase/migrations/*.sql; do run_sql "$migration"; done
+run_sql supabase/migrations/20261201024637_recipe_lab_accounts.sql
+run_sql supabase/migrations/20261201024704_restrict_public_rls_helper.sql
 run_sql supabase/tests/account_isolation.sql
+for migration in supabase/migrations/*_private_recipe_library.sql; do run_sql "$migration"; done
+run_sql supabase/tests/private_library.sql
