@@ -2,7 +2,7 @@ import { RecipeThumbnail } from './RecipeThumbnail';
 import { appStorage } from '../cloud/storage'
 import { confirmGroceryPurchase, groceryPurchaseKey, outstandingShoppingDemand, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
 import type { PantryLot } from "../domain/personalData";
-import { loadLocalPrices } from "../domain/basketPricing";
+import { loadLocalPrices, pricePackagePurchase } from "../domain/basketPricing";
 import { unitCodeSchema, type UnitCode } from "../domain/catalog";
 import { convertQuantity } from "../domain/units";
 import { useMemo, useState } from "react";
@@ -253,12 +253,13 @@ export function AcceptedWeekCalendar({
 }
 
 export function AcceptedWeekGrocery({
-  envelope, operations, pantry, onUpdate,
+  envelope, operations, pantry, onUpdate, onManagePrices,
 }: {
   envelope: AcceptedWeekPlanEnvelope;
   operations?: WeeklyOperations;
   pantry?: PantryLot[];
   onUpdate?: UpdateWeeklyOperations;
+  onManagePrices?: () => void;
 }) {
   const [purchaseMessage, setPurchaseMessage] = useState("");
   const [checks, setChecks] = useState(readChecks);
@@ -294,7 +295,7 @@ export function AcceptedWeekGrocery({
     <section className="accepted-grocery" aria-label="Saved plan grocery list">
       {onUpdate ? <p>Check off items as you shop. Confirm purchases separately with the actual quantity to add them to Pantry.</p> : null}
       <p role="status">{purchaseMessage}</p>
-      <BasketEstimate demand={demand} ingredients={ingredients} meals={planned.length} portions={planned.reduce((sum, meal) => sum + meal.requestedPortions, 0)}/>
+      <BasketEstimate demand={demand} ingredients={ingredients} onManagePrices={onManagePrices} meals={planned.length} portions={planned.reduce((sum, meal) => sum + meal.requestedPortions, 0)}/>
       {currentDemandUnavailable ? <p role="alert">Current stock could not be matched to the saved recipes. The original shopping quantities are shown.</p> : null}
       {!displayedLines.length ? <p>No outstanding grocery lines.</p> : null}
       {displayedLines.map((line) => {
@@ -314,8 +315,8 @@ export function AcceptedWeekGrocery({
         let suggested = line.unresolved ? undefined : line.pantry.knownToBuy || undefined;
         if (price && ingredient && suggested) {
           try {
-            const packageAmount = convertQuantity(price, line.unit, ingredient).amount;
-            suggested = Number((Math.ceil(suggested / packageAmount - 1e-9) * packageAmount).toFixed(6));
+            const checkout = pricePackagePurchase({ amount: suggested, unit: line.unit }, ingredient, price);
+            suggested = Number(checkout.usablePurchased.amount.toFixed(6));
           } catch { /* user enters the actual amount in the grocery unit */ }
         }
         return (
@@ -382,7 +383,7 @@ export function AcceptedWeekGrocery({
               }}>
                 <label>Actual total purchased <input name="amount" type="number" step="any" min="0.000001" defaultValue={suggested} required/></label>
                 <label>Purchased unit <select name="unit" defaultValue={line.unit}>{availableUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
-                {price ? <small>Estimated package size {price.amount} {price.unit}. Edit the total if the package count or size differs, or if you bought a partial package.</small> : null}
+                {price ? <small>Preferred package: {price.amount} {price.unit === 'oz_mass' ? 'oz (weight)' : price.unit === 'fl_oz' ? 'fl oz' : price.unit}. {price.usableYield ? `Enter the total usable quantity in ${line.unit}. ` : ''}Adjust the amount to match what you bought.</small> : null}
                 <label>Best-by date (optional) <input name="best-by" type="date"/></label>
                 <button className="primary" type="submit">Confirm purchase</button>
               </form>

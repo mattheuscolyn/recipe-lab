@@ -1,3 +1,4 @@
+import { loadLocalPrices } from '../domain/basketPricing'
 import { curatedRecipes } from '../domain/recipeNotes'
 import { appStorage } from '../cloud/storage'
 import { useEffect, useRef, useState } from "react";
@@ -63,16 +64,18 @@ export function V3PlannerPreview({
       const library = inspectPersonalRecipeLibrary(appStorage()).library;
       const reviewed = applyHouseholdPrepReviews(library ? curatedRecipes(library) : [], loadPrepReviews());
       const { generationRequest, request, targetId, unlockMealRequirementId } = requestSavedWeekEdit(acceptedPlan.current, edit, pantry, reviewed.recipes, reviewed.assessments);
+      const ingredients = library ? personalIngredientCatalog(library, canonicalIngredients) : canonicalIngredients;
+      const prices = loadLocalPrices(ingredients);
       const draft = await generateWeekDraftAsync({
-        request: edit.action === "try-another" ? pinOtherMealChoices(generationRequest, acceptedPlan.current.draft, targetId) : generationRequest,
-        ingredients: library ? personalIngredientCatalog(library, canonicalIngredients) : canonicalIngredients,
+        request: { ...(edit.action === "try-another" ? pinOtherMealChoices(generationRequest, acceptedPlan.current.draft, targetId) : generationRequest), prices },
+        ingredients,
         options: { maxSearchNodes: 12_000, maxOptionsPerRequirement: 10, maxCompleteSolutions: 8, maxRoutes: 1_200, maxPrepWindowsPerRoute: 1, maxStoredMealsPerBatch: 4 },
       });
       const target = draft.meals.find(({ mealRequirementId }) => mealRequirementId === targetId);
       if (edit.action !== "skip" && target?.status !== "planned") throw new Error("No feasible recipe fits this change. Your saved week is still available.");
       if (edit.action === "try-another" && !preservedOtherMeals(acceptedPlan.current.draft, draft, targetId)) throw new Error("This swap would leave another meal without its recipe. The saved week is unchanged.");
       const review = reviewWeekDraftAcceptance({
-        mode: "real", request, draft, current: acceptedPlan.current.personalData,
+        mode: "real", request: { ...request, prices }, draft, current: acceptedPlan.current.personalData,
         acceptedAt: new Date().toISOString(), confirmReplaceProspective: true, unlockMealRequirementId,
       });
       if (!review.candidate) throw new Error(review.blockers.map(({ message }) => message).join(" ") || "The edit could not be saved safely.");

@@ -8,7 +8,7 @@ import { PERSONAL_DATA_V3_KEY, personalDataV3Schema } from './personalDataV3'
 import { PERSONAL_RECIPE_IMPORT_PENDING_KEY, PERSONAL_RECIPE_STORAGE_KEY, personalRecipeLibrarySchema } from './personalRecipesV3'
 import { ACCEPTED_WEEK_PLAN_KEY, ACCEPTED_WEEK_PLAN_PENDING_KEY, acceptedWeekPlanEnvelopeSchema, acceptedWeekPlanFingerprint } from './weekDraftAcceptanceV3'
 import { WEEKLY_OPERATIONS_KEY, weeklyOperationsSchema } from './weeklyOperations'
-import { localPriceSchema } from './basketPricing'
+import { LOCAL_PRICES_KEY, priceRecordsSchema } from './basketPricing'
 import { prepReviewSchema } from './householdPrepReview'
 import { settingsSchema, historySchema, feedbackSchema } from './householdPlanning'
 
@@ -24,7 +24,7 @@ const validators: Record<string, (raw: string) => unknown> = {
   [recipePhotosKey]: (raw) => recipePhotosSchema.parse(JSON.parse(raw)),
   [personalNotesKey]: (raw) => recipeNotesSchema.parse(JSON.parse(raw)),
   [WEEKLY_OPERATIONS_KEY]: (raw) => weeklyOperationsSchema.parse(JSON.parse(raw)),
-  'recipe-lab.local-prices.v1': (raw) => localPriceSchema.array().parse(JSON.parse(raw)),
+  [LOCAL_PRICES_KEY]: (raw) => priceRecordsSchema.parse(JSON.parse(raw)),
   'recipe-lab.household-prep-reviews.v1': (raw) => prepReviewSchema.array().parse(JSON.parse(raw)),
   'recipe-lab.household-settings.v1': (raw) => settingsSchema.parse(JSON.parse(raw)),
   'recipe-lab.eating-history.v1': (raw) => historySchema.parse(JSON.parse(raw)),

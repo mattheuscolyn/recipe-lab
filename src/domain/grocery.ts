@@ -8,11 +8,12 @@ export type PantryCoverage = { available: { amount: number; unit: UnitCode }; ap
 export type GroceryLine = { canonicalIngredientId: string; variantId: string; name: string; variant: string; total: { amount: number; unit: UnitCode } | null; knownSubtotal: { amount: number; unit: UnitCode }; contributions: Contribution[]; optional: boolean; unresolved: boolean; pricing: PriceCalculation | null; pantry: PantryCoverage }
 export type PriceCalculation = { offerId: string; estimatedCheckoutCost: number; estimatedConsumptionCost: number; packages: number; packagePurchased: { amount: number; unit: UnitCode }; usablePurchased: { amount: number; unit: UnitCode }; unused: { amount: number; unit: UnitCode } }
 
-export function calculatePackagePurchase(required: { amount: number; unit: UnitCode }, ingredient: CanonicalIngredient, offer: PackageOffer): PriceCalculation {
+export function calculatePackagePurchase(required: { amount: number; unit: UnitCode }, ingredient: CanonicalIngredient, offer: Pick<PackageOffer, 'id' | 'packageQuantity' | 'usableYield' | 'totalPrice'>): PriceCalculation {
   const effective = offer.usableYield ?? offer.packageQuantity
   const usable = convertQuantity(effective, required.unit, ingredient)
   if (usable.amount <= 0) throw new Error('Package usable quantity must be positive')
-  const packages = Math.ceil(required.amount / usable.amount)
+  const ratio = required.amount / usable.amount
+  const packages = Math.ceil(ratio - Number.EPSILON * ratio * 4)
   return { offerId: offer.id, packages, estimatedCheckoutCost: packages * offer.totalPrice, estimatedConsumptionCost: required.amount / usable.amount * offer.totalPrice, packagePurchased: { amount: packages * offer.packageQuantity.amount, unit: offer.packageQuantity.unit }, usablePurchased: { amount: packages * usable.amount, unit: required.unit }, unused: { amount: packages * usable.amount - required.amount, unit: required.unit } }
 }
 
