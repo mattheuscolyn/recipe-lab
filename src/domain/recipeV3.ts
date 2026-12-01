@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { canonicalIngredientSchema, unitCodeSchema, type CanonicalIngredient } from './catalog'
-import { dimensionOf } from './units'
+import { dimensionOf, ingredientForVariant } from './units'
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-[a-z0-9-]+$`), `Expected a ${prefix}- identifier`)
 const text = (label: string, max = 300) => z.string().trim().min(1, `${label} is required`).max(max)
@@ -492,7 +492,8 @@ export function validateRecipeV3Catalog(input: unknown): RecipeV3CatalogResult {
   recipes.forEach((recipe, recipeIndex) => {
     recipe.requirements.forEach((requirement, requirementIndex) => {
       const path = `recipes.${recipeIndex}.requirements.${requirementIndex}`
-      const ingredient = ingredientMap.get(requirement.canonicalIngredientId)
+      const definition = ingredientMap.get(requirement.canonicalIngredientId)
+      const ingredient = definition && ingredientForVariant(definition, requirement.variantId)
       if (!ingredient) issues.push({ path: `${path}.canonicalIngredientId`, message: `Unknown canonical ingredient ${requirement.canonicalIngredientId}` })
       else {
         if (!ingredient.variants.some(({ id: variantId }) => variantId === requirement.variantId)) issues.push({ path: `${path}.variantId`, message: `Variant ${requirement.variantId} does not belong to ${ingredient.id}` })
@@ -502,7 +503,8 @@ export function validateRecipeV3Catalog(input: unknown): RecipeV3CatalogResult {
       }
       requirement.alternatives.forEach((alternative, alternativeIndex) => {
         const alternativePath = `${path}.alternatives.${alternativeIndex}`
-        const alternativeIngredient = ingredientMap.get(alternative.canonicalIngredientId)
+        const alternativeDefinition = ingredientMap.get(alternative.canonicalIngredientId)
+        const alternativeIngredient = alternativeDefinition && ingredientForVariant(alternativeDefinition, alternative.variantId)
         if (!alternativeIngredient) issues.push({ path: `${alternativePath}.canonicalIngredientId`, message: `Unknown canonical ingredient ${alternative.canonicalIngredientId}` })
         else {
           if (!alternativeIngredient.variants.some(({ id: variantId }) => variantId === alternative.variantId)) issues.push({ path: `${alternativePath}.variantId`, message: `Variant ${alternative.variantId} does not belong to ${alternativeIngredient.id}` })

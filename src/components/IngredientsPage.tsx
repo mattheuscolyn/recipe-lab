@@ -3,9 +3,11 @@ import { appStorage } from '../cloud/storage'
 import { libraryIngredients } from '../data/ingredientCatalog'
 import { LOCAL_PRICES_KEY, preferredPrice, priceUnitSchema, priceUsableQuantity, readPriceBook, savePriceOption, type LocalPrice, type PriceOption } from '../domain/basketPricing'
 import { unitCodeSchema, type CanonicalIngredient } from '../domain/catalog'
+import { isSelectableIngredient } from '../domain/ingredientNames'
+import type { PantryLot } from '../domain/personalData'
 import { ingredientSearchText, removeIngredientDefinition, saveIngredientDefinition } from '../domain/ingredientManagement'
 import { activePersonalRecipes, emptyPersonalRecipeLibrary, inspectPersonalRecipeLibrary, personalIngredientCatalog } from '../domain/personalRecipesV3'
-import { formatAmount } from '../domain/units'
+import { formatAmount, ingredientForVariant } from '../domain/units'
 
 const unitNames: Partial<Record<LocalPrice['unit'], string>> = { oz_mass: 'oz (weight)', fl_oz: 'fl oz', item: 'each' }
 const unitLabel = (unit: LocalPrice['unit']) => unitNames[unit] ?? unit
@@ -69,8 +71,9 @@ function PriceEditor({ ingredient, variant, price, onSave, onCancel }: {
   onSave: (value: LocalPrice) => void
   onCancel: () => void
 }) {
+  const baseUnit = ingredientForVariant(ingredient, variant.id).baseUnit
   const [withYield, setWithYield] = useState(Boolean(price?.usableYield))
-  const [unit, setUnit] = useState<LocalPrice['unit']>(price?.unit ?? ingredient.baseUnit)
+  const [unit, setUnit] = useState<LocalPrice['unit']>(price?.unit ?? baseUnit)
   const direct = priceUsableQuantity({ ingredientId: ingredient.id, variantId: variant.id, amount: 1, dollars: 0, unit, perishable: false }, ingredient)
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -105,10 +108,10 @@ function PriceEditor({ ingredient, variant, price, onSave, onCancel }: {
     {withYield ? <fieldset className="ingredient-editor-wide ingredient-editor-grid">
       <legend>Usable quantity from one purchased package</legend>
       <label>Usable amount<input name="yieldAmount" type="number" step="any" min="0.000001" required defaultValue={price?.usableYield?.amount}/></label>
-      <label>Usable unit<select name="yieldUnit" defaultValue={price?.usableYield?.unit ?? ingredient.baseUnit}>{unitCodeSchema.options.map((option) => <option key={option} value={option}>{unitLabel(option)}</option>)}</select></label>
+      <label>Usable unit<select name="yieldUnit" defaultValue={price?.usableYield?.unit ?? baseUnit}>{unitCodeSchema.options.map((option) => <option key={option} value={option}>{unitLabel(option)}</option>)}</select></label>
       <label>Yield basis<select name="basis" defaultValue={price?.usableYield?.basis ?? 'measured'}><option value="measured">Measured</option><option value="label-reported">From the label</option><option value="estimated">Estimated</option></select></label>
       <label>Yield source or explanation<input name="explanation" required maxLength={500} defaultValue={price?.usableYield?.explanation} placeholder="Example: 5 usable stalks per bunch"/></label>
-    </fieldset> : !direct && <p className="ingredient-warning ingredient-editor-wide" role="status">You can save this price now. Planning needs a usable yield in {unitLabel(ingredient.baseUnit)} before it can use the price.</p>}
+    </fieldset> : !direct && <p className="ingredient-warning ingredient-editor-wide" role="status">You can save this price now. Planning needs a usable yield in {unitLabel(baseUnit)} before it can use the price.</p>}
     <label className="ingredient-editor-wide"><input name="perishable" type="checkbox" defaultChecked={price?.perishable}/> Perishable</label>
     <div className="ingredient-editor-wide ingredient-actions"><button type="submit" className="primary">Save price</button><button type="button" onClick={onCancel}>Cancel</button></div>
   </form>
@@ -131,7 +134,7 @@ function PriceDetails({ price, ingredient, preferred, onEdit }: {
       {price.observedDate && <div><dt>Observed</dt><dd><time dateTime={price.observedDate}>{price.observedDate}</time></dd></div>}
       {price.usableYield && <div className="ingredient-editor-wide"><dt>Usable per package</dt><dd>{formatAmount(price.usableYield.amount)} {unitLabel(price.usableYield.unit)} · {yieldLabels[price.usableYield.basis]}. {price.usableYield.explanation}</dd></div>}
     </dl>
-    {!usable && <p className="ingredient-warning">The planner needs a usable yield in {unitLabel(ingredient.baseUnit)}.</p>}
+    {!usable && <p className="ingredient-warning">The planner needs a usable yield in {unitLabel(ingredientForVariant(ingredient, price.variantId).baseUnit)}.</p>}
     {price.promotion && <p className="field-hint">Promotion for reference · {price.promotion}</p>}
     <div className="ingredient-actions">
       {price.source !== 'sample' && <button type="button" onClick={onEdit}>Edit price</button>}
@@ -140,12 +143,13 @@ function PriceDetails({ price, ingredient, preferred, onEdit }: {
   </div>
 }
 
-export function IngredientsPage() {
+export function IngredientsPage({ pantry = [] }: { pantry?: PantryLot[] }) {
   const storage = appStorage()
   const [library, setLibrary] = useState(() => inspectPersonalRecipeLibrary(storage))
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'priced' | 'unpriced'>('all')
   const [onlyUsed, setOnlyUsed] = useState(false)
+  const [browseAll, setBrowseAll] = useState(false)
   const [limit, setLimit] = useState(pageSize)
   const [referenceLimit, setReferenceLimit] = useState(pageSize)
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -156,7 +160,8 @@ export function IngredientsPage() {
   const add = useRef<HTMLButtonElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
   const catalog = useMemo(() => personalIngredientCatalog(library.library ?? emptyPersonalRecipeLibrary(), libraryIngredients), [library])
-  const usedIds = useMemo(() => new Set(activePersonalRecipes(library.library ?? emptyPersonalRecipeLibrary()).flatMap((recipe) => recipe.requirements.flatMap((line) => [line.canonicalIngredientId, ...line.alternatives.map((choice) => choice.canonicalIngredientId)]))), [library])
+  const recipes = useMemo(() => activePersonalRecipes(library.library ?? emptyPersonalRecipeLibrary()), [library])
+  const usedIds = useMemo(() => new Set(recipes.flatMap((recipe) => recipe.requirements.flatMap((line) => [line.canonicalIngredientId, ...line.alternatives.map((choice) => choice.canonicalIngredientId)]))), [recipes])
   // Price changes and ingredient edits both affect matching and unit conversions.
   const rawPrices = storage.getItem(LOCAL_PRICES_KEY)
   const priceResult = useMemo(() => {
@@ -172,15 +177,22 @@ export function IngredientsPage() {
     }
     return grouped
   }, [priceResult.options])
+  const reviewLines = recipes.flatMap((recipe) => recipe.requirements.filter((line) => {
+    const ingredient = catalog.find(({ id }) => id === line.canonicalIngredientId)
+    return !ingredient || !isSelectableIngredient(ingredient) || line.confidence === 'needs-review' || (!line.optional && !line.selectedPlanningQuantity && line.nonQuantified !== 'to-taste')
+      || /including at least one hot|measured by dry pint/i.test(line.originalText + ' ' + (ingredient?.variants.find(({ id }) => id === line.variantId)?.label ?? ''))
+  }).map((line) => ({ title: recipe.identity.title, key: line.requirementId, source: line.originalText, note: line.reviewNote })))
   const filtered = useMemo(() => {
     const terms = ingredientSearchText(query).split(' ').filter(Boolean)
     return catalog.filter((ingredient) => {
       const options = optionsByIngredient.get(ingredient.id) ?? []
+      if (!isSelectableIngredient(ingredient)) return false
+      if (!browseAll && !usedIds.has(ingredient.id) && !pantry.some((lot) => lot.canonicalIngredientId === ingredient.id) && !options.some(({ source }) => source !== 'sample')) return false
       const search = ingredientSearchText([ingredient.displayName, ...ingredient.aliases, ...ingredient.variants.flatMap(({ label, form }) => [label, form]), ...options.flatMap(({ product, retailer }) => [product, retailer])].join(' '))
       return terms.every((term) => search.includes(term)) && (!onlyUsed || usedIds.has(ingredient.id))
         && (filter === 'all' || (filter === 'priced' ? options.length > 0 : options.length === 0))
     }).sort((a, b) => a.displayName.localeCompare(b.displayName) || a.id.localeCompare(b.id))
-  }, [catalog, filter, onlyUsed, optionsByIngredient, query, usedIds])
+  }, [browseAll, catalog, filter, onlyUsed, optionsByIngredient, pantry, query, usedIds])
   const changeSearch = (next: string) => { setQuery(next); setLimit(pageSize) }
   useEffect(() => { if (editor) heading.current?.focus() }, [editor])
   useEffect(() => { if (error) errorRef.current?.focus() }, [error])
@@ -213,6 +225,7 @@ export function IngredientsPage() {
         setLibrary(inspectPersonalRecipeLibrary(storage))
         changeSearch(value.displayName)
         setOnlyUsed(false)
+        setBrowseAll(true)
         setFilter('all')
       }, 'Ingredient saved.')} onRemove={editor.ingredient && !libraryIngredients.some(({ id }) => id === editor.ingredient?.id) ? () => apply(() => {
         removeIngredientDefinition(storage, libraryIngredients, editor.ingredient!.id)
@@ -228,6 +241,11 @@ export function IngredientsPage() {
       <label>Price filter<select value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setLimit(pageSize) }}><option value="all">All ingredients</option><option value="priced">Priced</option><option value="unpriced">Unpriced</option></select></label>
       <label><input type="checkbox" checked={onlyUsed} onChange={(event) => { setOnlyUsed(event.target.checked); setLimit(pageSize) }}/> Used in My Recipes</label>
     </section>
+    <label className="ingredient-browse-control"><input type="checkbox" checked={browseAll} onChange={(event) => { setBrowseAll(event.target.checked); setLimit(pageSize) }}/> Browse all normalized ingredients</label>
+    {reviewLines.length > 0 && <details className="ingredient-references">
+      <summary>Ingredient review ({reviewLines.length})</summary>
+      <ul>{reviewLines.map((line) => <li key={line.key}><strong>{line.title}</strong><p>{line.source}</p><p>{line.note ?? 'Choose an ingredient or confirm the quantity in My Recipes.'}</p></li>)}</ul>
+    </details>}
     <p className="field-hint" role="status">{filtered.length} {filtered.length === 1 ? 'ingredient' : 'ingredients'} found</p>
     {priceResult.references.length > 0 && <details className="ingredient-references">
       <summary>Reference observations ({priceResult.references.length})</summary>

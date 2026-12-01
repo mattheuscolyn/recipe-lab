@@ -1,6 +1,7 @@
 import { householdKeys } from '../cloud/storage'
 import { canonicalIngredientSchema, type CanonicalIngredient } from './catalog'
 import { inspectPersonalRecipeLibrary, personalIngredientCatalog, persistPersonalRecipeLibrary } from './personalRecipesV3'
+import { suspiciousIngredientName } from './ingredientNames'
 import { convertQuantity } from './units'
 
 export function ingredientSearchText(value: string) {
@@ -51,6 +52,7 @@ export function saveIngredientDefinition(storage: Storage, shared: CanonicalIngr
   const previous = catalog.find(({ id }) => id === ingredient.id)
   const previousNames = new Set(previous ? names(previous) : [])
   const nextNames = names(ingredient)
+  if ([ingredient.displayName, ...ingredient.aliases].some((name) => !previousNames.has(ingredientSearchText(name)) && suspiciousIngredientName(name))) throw new Error('Use the ingredient name alone. Put quantities and preparation on the recipe line or package.')
   if (nextNames.some((name) => !name) || new Set(nextNames).size !== nextNames.length) throw new Error('Use distinct names and aliases containing letters or numbers.')
   const duplicate = catalog.find((item) => item.id !== ingredient.id && names(item).some((name) => nextNames.includes(name) && !previousNames.has(name)))
   if (duplicate) throw new Error(`That name or alias matches ${duplicate.displayName}. Edit the existing ingredient or choose another name.`)

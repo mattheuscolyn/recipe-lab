@@ -25,3 +25,9 @@ export function convertQuantity(quantity: Quantity, targetUnit: UnitCode, ingred
 export function formatAmount(value: number): string {
   return Number(value.toFixed(3)).toString()
 }
+
+// A form may retain its own measurement basis when no conversion is known.
+export function ingredientForVariant(ingredient: CanonicalIngredient, variantId: string): CanonicalIngredient {
+  const baseUnit = ingredient.variants.find(({ id }) => id === variantId)?.recipeUnit
+  return baseUnit && baseUnit !== ingredient.baseUnit ? { ...ingredient, baseUnit } : ingredient
+}

@@ -1,3 +1,4 @@
+import { convertQuantity, ingredientForVariant } from './units'
 import { recipeSourceUrl, sourceNutritionSchema } from './recipeUrlImport'
 import { z } from "zod";
 import {
@@ -44,6 +45,7 @@ export const personalRecipeInputSchema = z
           amount: z.number().positive().finite().nullable(),
           unit: unitCodeSchema,
           optional: z.boolean(),
+          preparation: z.string().trim().min(1).max(160).nullable().optional(),
           originalText: z.string().trim().min(1).max(300).nullable().optional(),
         }),
       )
@@ -243,6 +245,11 @@ export function buildPersonalRecipeRevision(
       throw new Error(
         `Personal ingredient ${item.ingredientId}/${item.variantId} is not in the local catalog`,
       );
+    if (item.amount !== null) {
+      const basis = ingredientForVariant(ingredient, item.variantId);
+      try { convertQuantity({ amount: item.amount, unit: item.unit }, basis.baseUnit, basis); }
+      catch { throw new Error(`Ingredient ${index + 1}: choose a form compatible with ${item.unit}, or leave the amount unresolved.`); }
+    }
     return {
       id: `requirement-personal-${input.personalRecipeId.slice(0, 8)}-${index + 1}`,
       sourceLineId: `source-line-personal-${input.personalRecipeId.slice(0, 8)}-${index + 1}`,
@@ -260,7 +267,7 @@ export function buildPersonalRecipeRevision(
       nonQuantified: item.amount === null ? ("as-needed" as const) : null,
       canonicalIngredientId: item.ingredientId,
       variantId: item.variantId,
-      preparation: null,
+      preparation: item.preparation ?? null,
       optional: item.optional,
       confidence: "reviewed" as const,
       reviewNote: null,

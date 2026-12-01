@@ -25,7 +25,8 @@ export const canonicalIngredientSchema = z.object({
   displayName: text('Display name', 100),
   aliases: z.array(text('Alias', 100)).default([]),
   baseUnit: unitCodeSchema,
-  variants: z.array(z.object({ id: id('variant'), label: text('Variant label', 100), form: text('Variant form', 80) })).min(1),
+  retired: z.boolean().optional(),
+  variants: z.array(z.object({ id: id('variant'), label: text('Variant label', 100), form: text('Variant form', 80), recipeUnit: unitCodeSchema.optional() })).min(1),
 }).superRefine((ingredient, context) => {
   const normalized = [ingredient.displayName, ...ingredient.aliases].map((value) => value.toLowerCase())
   if (new Set(normalized).size !== normalized.length) context.addIssue({ code: 'custom', path: ['aliases'], message: 'Aliases must be unique and may not repeat the display name' })

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { CanonicalIngredient, UnitCode } from '../domain/catalog'
+import { isSelectableIngredient } from '../domain/ingredientNames'
+import { ingredientForVariant } from '../domain/units'
 import { compatiblePantryUnits } from '../domain/pantry'
 import type { PantryLot } from '../domain/personalData'
 
@@ -18,10 +20,11 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
   const closeRef = useRef<HTMLButtonElement>(null)
   const results = useMemo(() => {
     const normalized = query.trim().toLowerCase()
-    if (!normalized) return ingredients.slice(0, 10)
-    return ingredients.filter((candidate) => [candidate.displayName, ...candidate.aliases].some((name) => name.toLowerCase().includes(normalized))).slice(0, 10)
+    const choices = ingredients.filter(isSelectableIngredient)
+    if (!normalized) return choices.slice(0, 10)
+    return choices.filter((candidate) => [candidate.displayName, ...candidate.aliases].some((name) => name.toLowerCase().includes(normalized))).slice(0, 10)
   }, [ingredients, query])
-  const units = ingredient ? compatiblePantryUnits(ingredient) : []
+  const units = ingredient ? compatiblePantryUnits(ingredientForVariant(ingredient, variantId)) : []
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -47,7 +50,7 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
     setIngredient(next)
     setQuery(next.displayName)
     setVariantId(next.variants[0].id)
-    setUnit(next.baseUnit)
+    setUnit(ingredientForVariant(next, next.variants[0].id).baseUnit)
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -63,7 +66,7 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
       <label className="pantry-search"><span>Ingredient</span><input aria-label="Search pantry ingredients" value={query} onChange={(event) => { setQuery(event.target.value); if (event.target.value !== ingredient?.displayName) setIngredient(null) }} placeholder="Search the ingredient catalog…" autoComplete="off"/></label>
       {!ingredient ? <div className="ingredient-results" aria-label="Matching ingredients">{results.map((candidate) => <button type="button" key={candidate.id} onClick={() => chooseIngredient(candidate)}><strong>{candidate.displayName}</strong><small>{candidate.variants.map(({ label }) => label).join(' · ')}</small></button>)}{!results.length ? <p>No catalog ingredients match that search.</p> : null}</div> : <button className="chosen-ingredient" type="button" onClick={() => setIngredient(null)}><span><strong>{ingredient.displayName}</strong><small>Change ingredient</small></span>✓</button>}
       {ingredient ? <div className="pantry-fields">
-        <label>Form / variant<select aria-label="Pantry variant" value={variantId} onChange={(event) => setVariantId(event.target.value)}>{ingredient.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}</option>)}</select></label>
+        <label>Form / variant<select aria-label="Pantry variant" value={variantId} onChange={(event) => { setVariantId(event.target.value); setUnit(ingredientForVariant(ingredient, event.target.value).baseUnit) }}>{ingredient.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}</option>)}</select></label>
         <label>Quantity<input aria-label="Pantry quantity" type="number" min="0.001" step="any" required value={quantity} onChange={(event) => setQuantity(event.target.value)}/></label>
         <label>Unit<select aria-label="Pantry unit" value={unit} onChange={(event) => setUnit(event.target.value as UnitCode)}>{units.map((candidate) => <option key={candidate} value={candidate}>{candidate}</option>)}</select></label>
         <label>Best by <span>(optional)</span><input aria-label="Best-by date" type="date" value={bestBy} onChange={(event) => setBestBy(event.target.value)}/></label>
