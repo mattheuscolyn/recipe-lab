@@ -30,12 +30,6 @@ function reviewedMinutes(recipe: RecipeV3): number | null {
   return typeof fact.value === 'number' && ['reported', 'reviewed'].includes(fact.confidence) && fact.evidenceIds.length ? fact.value : null
 }
 
-function sourceYieldSelection(): GeneratorCandidate['sourceYieldSelection'] {
-  // A publisher range does not authorize the generator to invent one exact batch yield.
-  // Exact reviewed selections can be added to the request contract in a later milestone.
-  return null
-}
-
 function ingredientSelections(recipe: RecipeV3): GeneratorCandidate['ingredientSelections'] {
   const selections: GeneratorCandidate['ingredientSelections'] = []
   for (const requirement of recipe.requirements) {
@@ -50,7 +44,7 @@ function multipliers(recipe: RecipeV3): number[] {
 }
 
 function viableMultipliers(recipe: RecipeV3, allocations: GeneratorCandidate['allocations']): number[] {
-  const sourceOutput = recipe.output.sourceYield.amount ?? recipe.output.sourceYield.range?.min ?? null
+  const sourceOutput = recipe.output.sourceYield.amount ?? recipe.output.planningGuidance.reviewedSourceYield?.amount ?? null
   const perPortion = recipe.output.planningGuidance.sourceServingsPerMealPortion?.value ?? null
   if (sourceOutput === null || perPortion === null) return multipliers(recipe).slice(0, 2)
   const requiredOutput = allocations.reduce((sum, allocation) => sum + allocation.mealPortions * perPortion, 0)
@@ -68,7 +62,7 @@ function candidate(recipe: RecipeV3, input: Omit<GeneratorCandidate, 'recipeId' 
     ...input,
     recipeId: recipe.identity.recipeId,
     recipeRevisionId: recipe.identity.revisionId,
-    sourceYieldSelection: sourceYieldSelection(),
+    sourceYieldSelection: recipe.output.planningGuidance.reviewedSourceYield ?? null,
     ingredientSelections: ingredientSelections(recipe),
   })
 }
@@ -78,17 +72,22 @@ function freshStart(request: PlanningRequest, recipe: RecipeV3, intendedAt: stri
   return new Date(Date.parse(intendedAt) - minutes * 60_000).toISOString()
 }
 
-function prepStarts(request: PlanningRequest, recipe: RecipeV3, before: string, options: Required<CandidateEnumerationOptions>): string[] {
+function prepStarts(request: PlanningRequest, recipe: RecipeV3, before: string, multiplier: number, earliestStorageStart: number, options: Required<CandidateEnumerationOptions>): string[] {
   const minutes = reviewedMinutes(recipe) ?? 60
-  const duration = minutes * 60_000
+  const effortScale = cookingEffortScale(request, recipe, multiplier)
+  const duration = Math.ceil(minutes * effortScale) * 60_000
+  const active = recipe.effort.activeMinutes
+  const activeMinutes = active.value !== null && ['reported', 'reviewed'].includes(active.confidence) && active.evidenceIds.length
+    ? Math.ceil(active.value * effortScale) : null
   const starts: string[] = []
   const windows = request.cookingWindows
-    .filter(({ start, end }) => Date.parse(start) + duration <= Math.min(Date.parse(end), Date.parse(before)))
+    .filter(({ start, end, maxActiveMinutes }) => (activeMinutes === null || activeMinutes <= maxActiveMinutes)
+      && Math.max(Date.parse(start), earliestStorageStart) + duration <= Math.min(Date.parse(end), Date.parse(before)))
     .sort((left, right) => (request.practicalPrep ? Number(right.cookingWindowId === 'cooking-window-sunday-prep') - Number(left.cookingWindowId === 'cooking-window-sunday-prep') : 0) || Date.parse(right.end) - Date.parse(left.end))
     .slice(0, options.maxPrepWindowsPerRoute)
   for (const window of windows) {
     const latest = Math.min(Date.parse(window.end), Date.parse(before)) - duration
-    const first = Date.parse(window.start)
+    const first = Math.max(Date.parse(window.start), earliestStorageStart)
     if (latest < first) continue
     starts.push(new Date(first).toISOString())
     if (request.practicalPrep && window.cookingWindowId === 'cooking-window-sunday-prep' && latest - first >= 90 * 60_000) starts.push(new Date(first + (latest - first) / 2).toISOString())
@@ -117,8 +116,10 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
   const requirements = request.mealRequirements.filter((requirement) => requirement.status !== 'skipped' && requirement.requestedPortions > 0)
 
   const add = (routeId: string, pattern: CandidateRoutePattern, value: GeneratorCandidate) => {
-    if (routes.length >= options.maxRoutes) return
-    routes.push({ routeId, pattern, candidate: value, feasibility: evaluate(value) })
+    if (routes.length >= options.maxRoutes) return null
+    const feasibility = evaluate(value)
+    routes.push({ routeId, pattern, candidate: value, feasibility })
+    return feasibility.status
   }
 
   // Spend the fresh route budget across dates so a large catalog cannot starve the end of the week.
@@ -151,7 +152,9 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
           serviceAssessmentId: null,
           serviceAssessmentRevisionId: null,
         })
-        add(`route-${suffix}`, 'fresh', value)
+        // Larger batches for the same fresh meal only add unallocated food.
+        // Deliberate extras are represented by a route with stored allocations.
+        if (add(`route-${suffix}`, 'fresh', value) === 'eligible') break
       }
     }
   }
@@ -163,19 +166,24 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
     for (const recipe of request.recipeSnapshot.filter((item) => matchingRole(item, meal, true) && (!request.practicalPrep || item.suitability.prepareAhead.value === 'yes'))) {
       for (const group of storedGroups(mealRequirements, options.maxStoredMealsPerBatch)) {
         const firstService = group[0].intendedAt!
-        const service = 'refrigerated-leftover' as const
-        for (const cookingStartsAt of prepStarts(request, recipe, firstService, options)) {
-          // The contract does not yet identify the exact refrigeration-entry step.
-          // Use the earliest possible time so passive resting can never shorten storage.
-          const storageStartsAt = cookingStartsAt
-          const chilled = recipe.suitability.storageModes.find(({ mode }) => mode === 'refrigerated')?.maxDurationHours
-          const freeze = request.practicalPrep ? assessmentFor(request, recipe, 'frozen-leftover') : null
-          const allocations = group.map((requirement) => ({
-            mealRequirementId: requirement.mealRequirementId, mealPortions: requirement.requestedPortions,
-            service: freeze && (chilled == null || Date.parse(requirement.intendedAt!) - Date.parse(storageStartsAt) > chilled * 3_600_000) ? 'frozen-leftover' as const : service,
-          }))
-          const assessment = allocations.some((meal) => meal.service === 'frozen-leftover') ? freeze : assessmentFor(request, recipe, service)
-          for (const multiplier of viableMultipliers(recipe, allocations)) {
+        const chilled = recipe.suitability.storageModes.find(({ mode }) => mode === 'refrigerated')?.maxDurationHours
+        const freeze = request.practicalPrep ? assessmentFor(request, recipe, 'frozen-leftover') : null
+        const lastService = Date.parse(group[group.length - 1].intendedAt!)
+        const fridgeStart = chilled == null ? -Infinity : lastService - chilled * 3_600_000
+        const requested = group.map((requirement) => ({
+          mealRequirementId: requirement.mealRequirementId, mealPortions: requirement.requestedPortions,
+          service: 'refrigerated-leftover' as const,
+        }))
+        for (const multiplier of viableMultipliers(recipe, requested)) {
+          for (const cookingStartsAt of prepStarts(request, recipe, firstService, multiplier, freeze ? -Infinity : fridgeStart, options)) {
+            // A passive rest cannot shorten the time already spent refrigerated.
+            const storageStartsAt = cookingStartsAt
+            const allocations = requested.map((allocation, index) => ({
+              ...allocation,
+              service: freeze && (chilled == null || Date.parse(group[index].intendedAt!) - Date.parse(storageStartsAt) > chilled * 3_600_000)
+                ? 'frozen-leftover' as const : allocation.service,
+            }))
+            const assessment = allocations.some((meal) => meal.service === 'frozen-leftover') ? freeze : assessmentFor(request, recipe, 'refrigerated-leftover')
             if (routes.length >= dedicatedLimit) break dedicated
             const suffix = sanitize(`${group.map(({ mealRequirementId }) => mealRequirementId).join('-')}-${recipe.identity.slug}-prep-${cookingStartsAt}-x-${multiplier}`)
             const value = candidate(recipe, {

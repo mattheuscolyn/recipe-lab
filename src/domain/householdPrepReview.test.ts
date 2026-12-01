@@ -73,3 +73,42 @@ describe('household prep and office lunches', () => {
     expect(draft.meals.filter(({ meal, status }) => meal === 'lunch' && status === 'planned')).toHaveLength(0)
   })
 })
+
+it('uses a fitting weekday prep window when Sunday is outside the reviewed fridge limit', () => {
+  const overlay = applyHouseholdPrepReviews(base.slice(0, 1), [review(0, { basis: 'editorial', fridgeHours: 24 })])
+  const request = buildGenerateWeekPreviewRequest({
+    ...config, includedMeals: { breakfast: false, lunch: true, dinner: false },
+    portions: { breakfast: 2, lunch: 1, dinner: 2 }, lunchDays: [3], overrides: {},
+    personalRecipes: overlay.recipes, personalAssessments: overlay.assessments,
+  })
+  const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options })
+  expect(draft.status).toBe('complete')
+  expect(draft.selectedRoutes[0].cookingWindowId).not.toBe('cooking-window-sunday-prep')
+  expect(draft.meals.find(({ status }) => status === 'planned')?.service).toBe('refrigerated-leftover')
+  expect(overlay.recipes[0].source.evidence.at(-2)).toMatchObject({ kind: 'editorial-judgment' })
+})
+
+it('requires a cited selection for a ranged yield and uses it to size the batch', () => {
+  const recipe = structuredClone(base[0])
+  const sourceYield = recipe.output.sourceYield
+  const evidenceIds = sourceYield.evidenceIds
+  recipe.output.sourceYield = { ...sourceYield, amount: null, range: { min: 4, max: 6 } }
+  const request = buildGenerateWeekPreviewRequest({
+    ...config, includedMeals: { breakfast: false, lunch: false, dinner: true },
+    dinnerDays: [2], personalRecipes: [recipe], overrides: {},
+  })
+  expect(generateWeekDraft({ request, ingredients: libraryIngredients, options }).status).toBe('incomplete')
+  recipe.output.planningGuidance.reviewedSourceYield = { amount: 4, evidenceIds, confidence: 'reviewed' }
+  recipe.output.scaling.allowedMultipliers = [0.5, 1, 2]
+  for (const requirement of recipe.requirements) requirement.scaling = 'linear'
+  const reviewedRequest = buildGenerateWeekPreviewRequest({
+    ...config, includedMeals: { breakfast: false, lunch: false, dinner: true },
+    dinnerDays: [2], personalRecipes: [recipe], overrides: {},
+  })
+  const draft = generateWeekDraft({ request: reviewedRequest, ingredients: libraryIngredients, options })
+  expect(draft).toMatchObject({ status: 'complete', batches: [{ multiplier: 0.5, plannedOutput: { amount: 2 } }] })
+  recipe.output.planningGuidance.reviewedSourceYield.amount = 3
+  expect(() => buildGenerateWeekPreviewRequest({
+    ...config, personalRecipes: [recipe], overrides: {},
+  })).toThrow(/inside the source range/)
+})

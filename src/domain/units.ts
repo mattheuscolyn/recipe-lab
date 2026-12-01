@@ -22,6 +22,20 @@ export function convertQuantity(quantity: Quantity, targetUnit: UnitCode, ingred
   throw new Error(`Illegal conversion from ${quantity.unit} to ${targetUnit}; ingredient-specific density or yield is required`)
 }
 
+/** Display shopping quantities without changing their stored units or arithmetic. */
+export function formatKitchenQuantity(amount: number, unit: UnitCode, approximate = false): string {
+  let displayUnit = unit
+  if (unit === 'g' && amount >= 453.59237) displayUnit = 'lb'
+  else if (unit === 'g' && amount >= 28.349523125) displayUnit = 'oz_mass'
+  else if (unit === 'ml' && amount >= 236.5882365 / 4) displayUnit = 'cup'
+  else if (unit === 'ml' && amount >= 14.78676478125) displayUnit = 'tbsp'
+  else if (unit === 'ml' && amount >= 4.92892159375 / 4) displayUnit = 'tsp'
+  const quantity = convertQuantity({ amount, unit }, displayUnit).amount
+  const labels = { oz_mass: 'oz by weight', fl_oz: 'fl oz', item: quantity === 1 ? 'item' : 'items', can: quantity === 1 ? 'can' : 'cans', clove: quantity === 1 ? 'clove' : 'cloves', cup: quantity === 1 ? 'cup' : 'cups' }
+  const label = labels[displayUnit as keyof typeof labels] ?? displayUnit
+  return [`${approximate ? '≈' : ''}${formatAmount(quantity)}`, label].filter(Boolean).join(' ')
+}
+
 export function formatAmount(value: number): string {
   return Number(value.toFixed(3)).toString()
 }

@@ -1,3 +1,4 @@
+import { formatKitchenQuantity } from '../domain/units'
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { activeCloudAccount, appStorage, usingCloudStorage } from '../cloud/storage'
 import type { WeeklyOperations } from '../domain/weeklyOperations';
@@ -664,7 +665,7 @@ export function GenerateWeekExperience({
                 ? "Best plan found within the search limit."
                 : "Plan search finished."}
             </p>
-            {costs?.priced ? <p>Estimated priced-items checkout ${costs.checkout.toFixed(2)} after pantry · {costs.unpriced} unpriced or unresolved · {plannedPortions ? `$${(costs.checkout / plannedPortions).toFixed(2)} per portion` : "No portions planned"}.</p> : costs?.unpriced ? <p>No usable prices for this draft. {costs.unpriced} grocery lines need pricing or quantity review.</p> : null}
+            {costs?.priced ? <p>Estimated priced-items checkout ${costs.checkout.toFixed(2)} after pantry · {costs.unpriced} unpriced or unresolved{!costs.unpriced && draft.status === "complete" && plannedPortions ? ` · $${(costs.checkout / plannedPortions).toFixed(2)} per portion` : ""}.</p> : costs?.unpriced ? <p>No usable prices for this draft. {costs.unpriced} grocery lines need pricing or quantity review.</p> : null}
             <p>{draft.groceryDemand.lines.filter((line) => line.pantry.applied > 0).length} grocery lines use pantry stock · {recentBatches} selections repeat a recipe from the last {visibleResult?.request.recentLookbackDays ?? 28} days.</p>
             <p>{calories.length ? `${Math.round(calories.reduce((sum, value) => sum + value, 0))} reported kcal across ${calories.length} of ${planned} meals` : "Calories unavailable for the proposed meals"} · {draft.cookEvents.filter((event) => new Intl.DateTimeFormat("en", { weekday: "short", timeZone }).format(new Date(event.intendedAt)) === "Sun").length} Sunday cook sessions.</p>
           </div>
@@ -882,12 +883,12 @@ export function GenerateWeekExperience({
                   </strong>
                   <span>
                     {line.pantry.toBuy === null
-                      ? `${line.pantry.knownToBuy} ${line.unit} known + unresolved`
-                      : `${line.pantry.toBuy} ${line.unit} to buy`}
+                      ? `${formatKitchenQuantity(line.pantry.knownToBuy, line.unit, line.contributions.some(({ approximate }) => approximate))} known + unresolved`
+                      : `${formatKitchenQuantity(line.pantry.toBuy, line.unit, line.contributions.some(({ approximate }) => approximate))} to buy`}
                   </span>
                   <small>
                     {line.pantry.applied
-                      ? `${line.pantry.applied} ${line.unit} deducted from pantry · `
+                      ? `${formatKitchenQuantity(line.pantry.applied, line.unit, line.contributions.some(({ approximate }) => approximate))} deducted from pantry · `
                       : ""}
                     {line.contributions.length} batch contribution
                     {line.contributions.length === 1 ? "" : "s"}
