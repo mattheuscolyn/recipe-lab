@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { libraryIngredients, libraryRecipes } from '../data/recipeLibrary'
 import { buildPersonalRecipeRevision, importedRecipeToPersonalInput } from './personalRecipesV3'
-import { applyHouseholdPrepReviews, prepReviewSchema, type PrepReview } from './householdPrepReview'
+import { applyHouseholdPrepReviews, prepReviewSchema, recipeContainsRice, type PrepReview } from './householdPrepReview'
 import { buildGenerateWeekPreviewRequest, type GenerateWeekPreviewConfiguration } from './generateWeekPreview'
 import { generateWeekDraft } from './weekGeneratorV3'
 import { createBasketPricer } from './basketPricing'
@@ -125,4 +125,53 @@ it('never offers past Sunday prep when starting a current-week draft on Tuesday'
   const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options })
   expect(draft.status).toBe('complete')
   expect(draft.selectedRoutes[0].cookingStartsAt! >= earliestCookingStart).toBe(true)
+})
+
+it('plans Dec 2–5 around an explicit evening prep window and shares batches without monotonous lunches', () => {
+  const overlay = applyHouseholdPrepReviews(base, [review(0, { fridgeHours: 72 }), review(1, { fridgeHours: 72 }), review(3, { fridgeHours: 72 })])
+  const request = buildGenerateWeekPreviewRequest({
+    ...config, ratings: {}, recentMeals: [], prices: [], pantry: [], overrides: {},
+    lunchDays: [2, 3, 4, 5], dinnerDays: [2, 3, 4, 5], portions: { breakfast: 2, lunch: 1, dinner: 2 },
+    earliestCookingStart: '2026-12-01T22:00:00.000Z',
+    initialPrepWindow: { date: '2026-12-01', start: '17:00', end: '18:00' },
+    personalRecipes: overlay.recipes, personalAssessments: overlay.assessments,
+  })
+  expect(request.cookingWindows.some(({ cookingWindowId }) => cookingWindowId.endsWith('-breakfast'))).toBe(false)
+  const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options: { ...options, maxCompleteSolutions: 48 } })
+  const meals = draft.meals.filter(({ status }) => status === 'planned')
+  const lunches = meals.filter(({ meal }) => meal === 'lunch')
+  expect(draft.status).toBe('complete')
+  expect(meals.reduce((sum, { requestedPortions }) => sum + requestedPortions, 0)).toBe(12)
+  expect(draft.selectedRoutes.find(({ routeId }) => routeId === lunches[0].routeId)?.cookingWindowId).toBe('cooking-window-initial-prep')
+  expect(lunches.every((lunch) => meals.find(({ date, meal }) => date === lunch.date && meal === 'dinner')?.recipeId !== lunch.recipeId)).toBe(true)
+  expect(lunches.every(({ recipeId }, index) => index < 2 || lunches[index - 1].recipeId !== recipeId || lunches[index - 2].recipeId !== recipeId)).toBe(true)
+  expect(new Set(draft.batches.map(({ recipeId }) => recipeId)).size).toBe(draft.batches.length)
+  expect(draft.batches.length).toBeLessThan(meals.length)
+  expect(draft.selectedRoutes.some(({ pattern }) => pattern === 'prior-meal-leftovers')).toBe(true)
+}, 20_000)
+
+it('permits a third consecutive lunch when the available reviewed choices require it', () => {
+  const overlay = applyHouseholdPrepReviews(base.slice(0, 1), [review(0, { fridgeHours: 72 })])
+  const request = buildGenerateWeekPreviewRequest({
+    ...config, includedMeals: { breakfast: false, lunch: true, dinner: false },
+    lunchDays: [2, 3, 4], portions: { breakfast: 2, lunch: 1, dinner: 2 }, overrides: {},
+    initialPrepWindow: { date: '2026-12-02', start: '06:30', end: '08:00' },
+    personalRecipes: overlay.recipes, personalAssessments: overlay.assessments, prices: [],
+  })
+  const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options })
+  expect(draft.status).toBe('complete')
+  expect(draft.meals.filter(({ status }) => status === 'planned')).toHaveLength(3)
+  expect(draft.selectedRoutes.some(({ cookingWindowId }) => cookingWindowId === 'cooking-window-initial-prep')).toBe(true)
+})
+
+it('does not mistake rice bran oil or an omitted rice side for cooked rice', () => {
+  const recipe = structuredClone(base[0])
+  recipe.requirements = [
+    { ...recipe.requirements[0], originalText: '2 tbsp peanut, rice bran or canola oil', optional: false },
+    { ...recipe.requirements[1], originalText: 'Steamed rice, for serving', optional: true },
+  ]
+  expect(recipeContainsRice(recipe)).toBe(false)
+  expect(applyHouseholdPrepReviews([recipe], [review(0, { fridgeHours: 72 })]).assessments).toHaveLength(1)
+  recipe.requirements[1].optional = false
+  expect(recipeContainsRice(recipe)).toBe(true)
 })

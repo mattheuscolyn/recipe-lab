@@ -191,10 +191,36 @@ function exactSourceYield(recipe: RecipeV3, selection?: { amount: number; eviden
   return { amount: selection.amount, evidenceIds: selection.evidenceIds }
 }
 
+export function canMeasureEgg(requirement: RecipeV3['requirements'][number]): boolean {
+  return requirement.canonicalIngredientId === 'ingredient-egg'
+    && requirement.confidence === 'reviewed' && requirement.selectedPlanningQuantity?.unit === 'item'
+    && !requirement.alternatives.length
+    && /\begg yolks?\b|\b(?:beaten eggs?|eggs?, (?:lightly )?beaten)\b/i.test(requirement.originalText)
+}
+
+export function measuredEggUse(requirement: RecipeV3['requirements'][number], multiplier: number) {
+  if (!canMeasureEgg(requirement) || requirement.scaling === 'fixed' || requirement.selectedPlanningQuantity?.amount == null) return null
+  const amount = requirement.selectedPlanningQuantity.amount * multiplier
+  if (Math.abs(amount - Math.round(amount)) <= EPSILON) return null
+  return { amount, eggsToCrack: Math.ceil(amount), yolks: /\begg yolks?\b/i.test(requirement.originalText) }
+}
+
+function nonIntegralWholeItem(requirement: RecipeV3['requirements'][number], multiplier: number) {
+  const amount = requirement.selectedPlanningQuantity?.amount
+  return requirement.scaling === 'whole-item' && (amount == null || Math.abs(amount * multiplier - Math.round(amount * multiplier)) > EPSILON)
+}
+
+export function supportsMeasuredEggScale(recipe: RecipeV3, multiplier: number): boolean {
+  if (recipe.output.scaling.policy !== 'linear-reviewed' || multiplier >= 1 || multiplier <= 0) return false
+  const fractional = recipe.requirements.filter((requirement) => nonIntegralWholeItem(requirement, multiplier))
+  return fractional.length > 0 && fractional.every(canMeasureEgg)
+    && !recipe.requirements.some(({ scaling }) => scaling === 'review-required')
+}
+
 function multiplierAllowed(recipe: RecipeV3, multiplier: number): boolean {
   if (multiplier === 1) return true
   if (['fixed-batch', 'review-required'].includes(recipe.output.scaling.policy)) return false
-  return recipe.output.scaling.allowedMultipliers?.some((allowed) => Math.abs(allowed - multiplier) < EPSILON) ?? false
+  return Boolean(recipe.output.scaling.allowedMultipliers?.some((allowed) => Math.abs(allowed - multiplier) < EPSILON)) || supportsMeasuredEggScale(recipe, multiplier)
 }
 
 export function planCookingBatch(recipe: RecipeV3, input: {
@@ -206,7 +232,7 @@ export function planCookingBatch(recipe: RecipeV3, input: {
   if (!Number.isFinite(input.multiplier) || input.multiplier <= 0) throw new Error('Batch multiplier must be positive')
   if (!multiplierAllowed(recipe, input.multiplier)) throw new Error(`Batch multiplier ${input.multiplier} is not approved for ${recipe.identity.slug}`)
   if (input.multiplier !== 1) {
-    const unsafe = recipe.requirements.find((requirement) => requirement.scaling === 'review-required' || (requirement.scaling === 'whole-item' && (requirement.selectedPlanningQuantity?.amount == null || !Number.isInteger(requirement.selectedPlanningQuantity.amount * input.multiplier))))
+    const unsafe = recipe.requirements.find((requirement) => requirement.scaling === 'review-required' || (nonIntegralWholeItem(requirement, input.multiplier) && !canMeasureEgg(requirement)))
     if (unsafe) throw new Error(`Requirement ${unsafe.requirementId} does not support multiplier ${input.multiplier}`)
   }
   const source = exactSourceYield(recipe, input.sourceYieldSelection)

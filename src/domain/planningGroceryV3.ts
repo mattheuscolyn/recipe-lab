@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient, type UnitCode } from './catalog'
 import type { RecipeV3 } from './recipeV3'
-import type { Batch } from './planningV3'
+import { measuredEggUse, type Batch } from './planningV3'
 import { convertQuantity, ingredientForVariant } from './units'
 
 const availabilityId = z.string().regex(/^availability-[a-z0-9-]+$/)
@@ -131,10 +131,13 @@ export function buildBatchGroceryDemand(input: {
         note = quantity?.range ? 'A reviewed planning quantity is still required for this source range.' : `Non-quantified requirement: ${requirement.nonQuantified ?? 'unknown amount'}.`
       } else {
         const multiplier = requirement.scaling === 'fixed' ? 1 : batch.multiplier
+        const scaledAmount = quantity.amount * multiplier
+        const fractional = Math.abs(scaledAmount - Math.round(scaledAmount)) > 1e-9
+        const measured = alternative ? null : measuredEggUse(requirement, multiplier)
         if (requirement.scaling === 'review-required' && batch.multiplier !== 1) note = 'Scaling this requirement needs review.'
-        else if (requirement.scaling === 'whole-item' && !Number.isInteger(quantity.amount * multiplier)) note = 'Scaling would create a fractional whole item.'
+        else if (requirement.scaling === 'whole-item' && fractional && !measured) note = 'Scaling would create a fractional whole item.'
         else {
-          try { amount = convertQuantity({ amount: quantity.amount * multiplier, unit: quantity.unit, approximate: quantity.approximate }, ingredient.baseUnit, ingredient).amount }
+          try { amount = convertQuantity({ amount: measured?.eggsToCrack ?? scaledAmount, unit: quantity.unit, approximate: quantity.approximate }, ingredient.baseUnit, ingredient).amount }
           catch (error) { note = error instanceof Error ? error.message : 'Unit conversion needs review.' }
         }
       }

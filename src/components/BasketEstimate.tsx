@@ -21,6 +21,7 @@ export function BasketEstimate({ demand, ingredients, meals, portions, onManageP
         <div><span>To buy after pantry</span><strong>{money(basket.checkout)}</strong></div>
         <div><span>Pantry savings</span><strong>{money(basket.beforePantry - basket.checkout)}</strong></div>
       </div>
+      <p>From observed prices: {money(basket.checkoutBySource.observed)} · From sample estimates: {money(basket.checkoutBySource.sample)}{basket.checkoutBySource.imported ? ` · Other recorded prices: ${money(basket.checkoutBySource.imported)}` : ''}.</p>
       <p>Proportional cost after pantry {money(basket.proportionalCost)}. Checkout includes whole packages.</p>
       {!basket.unpriced && meals > 0 && portions > 0 && <p>{money(basket.checkout / meals)} per planned meal · {money(basket.checkout / portions)} per portion.</p>}
       <p>{money(basket.perishableRemainderValue)} of priced perishable package extras to use up.</p>

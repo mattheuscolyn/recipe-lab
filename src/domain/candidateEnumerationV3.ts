@@ -1,6 +1,7 @@
 import type { CandidateFeasibility, GeneratorCandidate, PlanningRequest } from './generatorV3'
 import { cookingEffortScale, createCandidateFeasibilityEvaluator, generatorCandidateSchema } from './generatorV3'
 import type { RecipeV3 } from './recipeV3'
+import { supportsMeasuredEggScale } from './planningV3'
 
 export type CandidateRoutePattern = 'fresh' | 'dedicated-prep' | 'prior-meal-leftovers'
 
@@ -48,7 +49,9 @@ function viableMultipliers(recipe: RecipeV3, allocations: GeneratorCandidate['al
   const perPortion = recipe.output.planningGuidance.sourceServingsPerMealPortion?.value ?? null
   if (sourceOutput === null || perPortion === null) return multipliers(recipe).slice(0, 2)
   const requiredOutput = allocations.reduce((sum, allocation) => sum + allocation.mealPortions * perPortion, 0)
-  return multipliers(recipe).filter((multiplier) => sourceOutput * multiplier >= requiredOutput - 1e-9).slice(0, 2)
+  const exactMultiplier = requiredOutput / sourceOutput
+  const available = supportsMeasuredEggScale(recipe, exactMultiplier) ? [exactMultiplier, ...multipliers(recipe)] : multipliers(recipe)
+  return [...new Set(available)].sort((a, b) => a - b).filter((multiplier) => sourceOutput * multiplier >= requiredOutput - 1e-9).slice(0, 2)
 }
 
 function assessmentFor(request: PlanningRequest, recipe: RecipeV3, service: 'refrigerated-leftover' | 'frozen-leftover') {
@@ -72,7 +75,7 @@ function freshStart(request: PlanningRequest, recipe: RecipeV3, intendedAt: stri
   return new Date(Date.parse(intendedAt) - minutes * 60_000).toISOString()
 }
 
-function prepStarts(request: PlanningRequest, recipe: RecipeV3, before: string, multiplier: number, earliestStorageStart: number, options: Required<CandidateEnumerationOptions>): string[] {
+function prepStarts(request: PlanningRequest, recipe: RecipeV3, before: string, multiplier: number, earliestStorageStart: number, meal: 'breakfast' | 'lunch', options: Required<CandidateEnumerationOptions>): string[] {
   const minutes = reviewedMinutes(recipe) ?? 60
   const effortScale = cookingEffortScale(request, recipe, multiplier)
   const duration = Math.ceil(minutes * effortScale) * 60_000
@@ -81,9 +84,10 @@ function prepStarts(request: PlanningRequest, recipe: RecipeV3, before: string, 
     ? Math.ceil(active.value * effortScale) : null
   const starts: string[] = []
   const windows = request.cookingWindows
-    .filter(({ start, end, maxActiveMinutes }) => (activeMinutes === null || activeMinutes <= maxActiveMinutes)
+    .filter(({ cookingWindowId, start, end, maxActiveMinutes }) => (meal !== 'lunch' || !request.practicalPrep || !cookingWindowId.endsWith('-breakfast'))
+      && (activeMinutes === null || activeMinutes <= maxActiveMinutes)
       && Math.max(Date.parse(start), earliestStorageStart) + duration <= Math.min(Date.parse(end), Date.parse(before)))
-    .sort((left, right) => (request.practicalPrep ? Number(right.cookingWindowId === 'cooking-window-sunday-prep') - Number(left.cookingWindowId === 'cooking-window-sunday-prep') : 0) || Date.parse(right.end) - Date.parse(left.end))
+    .sort((left, right) => Number(right.cookingWindowId === 'cooking-window-initial-prep') - Number(left.cookingWindowId === 'cooking-window-initial-prep') || (request.practicalPrep ? Number(right.cookingWindowId === 'cooking-window-sunday-prep') - Number(left.cookingWindowId === 'cooking-window-sunday-prep') : 0) || Date.parse(right.end) - Date.parse(left.end))
     .slice(0, options.maxPrepWindowsPerRoute)
   for (const window of windows) {
     const latest = Math.min(Date.parse(window.end), Date.parse(before)) - duration
@@ -176,7 +180,7 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
         }))
         for (const multiplier of viableMultipliers(recipe, requested)) {
           let feasibleSize = false
-          for (const cookingStartsAt of prepStarts(request, recipe, firstService, multiplier, freeze ? -Infinity : fridgeStart, options)) {
+          for (const cookingStartsAt of prepStarts(request, recipe, firstService, multiplier, freeze ? -Infinity : fridgeStart, meal, options)) {
             // A passive rest cannot shorten the time already spent refrigerated.
             const storageStartsAt = cookingStartsAt
             const allocations = requested.map((allocation, index) => ({
@@ -213,7 +217,10 @@ export function enumerateGeneratorCandidates(requestInput: PlanningRequest, inpu
     const laterLunches = lunches.filter((lunch) => lunch.intendedAt! > dinner.intendedAt!).slice(0, options.maxStoredMealsPerBatch)
     for (const recipe of request.recipeSnapshot.filter((item) => item.mealRoles.primary.includes('dinner') && (!request.practicalPrep || ['good', 'acceptable'].includes(item.suitability.leftoverQuality.value ?? '')))) {
       const assessment = assessmentFor(request, recipe, 'refrigerated-leftover')
-      for (const group of storedGroups(laterLunches, Math.min(2, options.maxStoredMealsPerBatch)).filter((items) => items[0] === laterLunches[0])) {
+      const groups = request.practicalPrep
+        ? laterLunches.flatMap((lunch, index) => [[lunch], ...(options.maxStoredMealsPerBatch >= 2 ? laterLunches.slice(index + 1).map((other) => [lunch, other]) : [])])
+        : storedGroups(laterLunches, Math.min(2, options.maxStoredMealsPerBatch)).filter((items) => items[0] === laterLunches[0])
+      for (const group of groups) {
         const allocations: GeneratorCandidate['allocations'] = [
           { mealRequirementId: dinner.mealRequirementId, mealPortions: dinner.requestedPortions, service: 'fresh' },
           ...group.map((requirement) => ({ mealRequirementId: requirement.mealRequirementId, mealPortions: requirement.requestedPortions, service: 'refrigerated-leftover' as const })),

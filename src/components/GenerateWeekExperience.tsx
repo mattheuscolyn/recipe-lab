@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients } from "../data/ingredientCatalog";
 import {
   buildGenerateWeekPreviewRequest,
+  initialPrepWindowSchema,
+  suggestedMealSide,
+  type InitialPrepWindow,
   generateWeekConfigurationFingerprint,
   previewCatalog,
   shiftIsoDate,
@@ -99,6 +102,10 @@ export function GenerateWeekExperience({
   );
   const [portions, setPortions] = useState(settings.portions);
   const [sundayPrep, setSundayPrep] = useState(settings.sundayPrep);
+  const [prepByWeek, setPrepByWeek] = useState<Record<string, InitialPrepWindow | undefined>>({});
+  const initialPrepWindow = prepByWeek[weekStart];
+  const setInitialPrepWindow = (window: InitialPrepWindow | undefined) => setPrepByWeek((previous) => ({ ...previous, [weekStart]: window }));
+  const initialPrepValid = !initialPrepWindow || initialPrepWindowSchema.safeParse(initialPrepWindow).success;
   const [officeLunches, setOfficeLunches] = useState(settings.officeLunches);
   const [cookLunchAtHome, setCookLunchAtHome] = useState(settings.cookLunchAtHome);
   const [allowOfficeRice, setAllowOfficeRice] = useState(settings.allowOfficeRice);
@@ -183,6 +190,7 @@ export function GenerateWeekExperience({
     includedMeals,
     portions,
     sundayPrep,
+    initialPrepWindow,
     maxDinnerActiveMinutes,
     officeLunches,
     cookLunchAtHome,
@@ -236,7 +244,7 @@ export function GenerateWeekExperience({
           options: {
             maxSearchNodes: 12_000,
             maxOptionsPerRequirement: 10,
-            maxCompleteSolutions: 8,
+            maxCompleteSolutions: 48,
             maxRoutes: 1200,
             maxPrepWindowsPerRoute: 1,
             maxStoredMealsPerBatch: 4,
@@ -366,7 +374,7 @@ export function GenerateWeekExperience({
   const hasMealDays = includedMeals.breakfast || (includedMeals.lunch && lunchDays.length > 0) || (includedMeals.dinner && dinnerDays.length > 0);
   const generateDisabledReason = !catalog.personalEligibleCount
     ? "Add and enable a recipe in My Recipes to get started."
-    : !hasMealDays ? "Select a meal and at least one day to plan." : null;
+    : !hasMealDays ? "Select a meal and at least one day to plan." : !initialPrepValid ? "Choose a date and an end time after the prep start." : null;
 
   return (
     <section className="generate-week" aria-label="Plan a week">
@@ -439,11 +447,23 @@ export function GenerateWeekExperience({
             <label>
               <input
                 type="checkbox"
-                checked={sundayPrep}
+                checked={sundayPrep && !initialPrepWindow}
+                disabled={Boolean(initialPrepWindow)}
                 onChange={(event) => setSundayPrep(event.target.checked)}
               />
               <span>Sunday meal prep</span>
             </label>
+            <label>
+              <input type="checkbox" checked={Boolean(initialPrepWindow)} onChange={(event) => setInitialPrepWindow(event.target.checked
+                ? { date: weekStart, start: '17:00', end: '18:00' } : undefined)}/>
+              <span>Set initial prep window</span>
+            </label>
+            {initialPrepWindow && <div className="initial-prep-fields">
+              <label>Prep date <input type="date" value={initialPrepWindow.date} onChange={(event) => setInitialPrepWindow({ ...initialPrepWindow, date: event.target.value })}/></label>
+              <label>Prep start <input type="time" value={initialPrepWindow.start} onChange={(event) => setInitialPrepWindow({ ...initialPrepWindow, start: event.target.value })}/></label>
+              <label>Prep end <input type="time" value={initialPrepWindow.end} onChange={(event) => setInitialPrepWindow({ ...initialPrepWindow, end: event.target.value })}/></label>
+              <p className="field-hint">Times are in your planner’s time zone. Choose a morning here if you want morning prep.</p>
+            </div>}
             <label>
               <input
                 type="checkbox"
@@ -672,6 +692,7 @@ export function GenerateWeekExperience({
                 : "Plan search finished."}
             </p>
             {costs?.priced ? <p>Estimated priced-items checkout ${costs.checkout.toFixed(2)} after pantry · {costs.unpriced} unpriced or unresolved{!costs.unpriced && draft.status === "complete" && plannedPortions ? ` · $${(costs.checkout / plannedPortions).toFixed(2)} per portion` : ""}.</p> : costs?.unpriced ? <p>No usable prices for this draft. {costs.unpriced} grocery lines need pricing or quantity review.</p> : null}
+            {costs?.priced ? <p>From observed prices: ${costs.checkoutBySource.observed.toFixed(2)} · From sample estimates: ${costs.checkoutBySource.sample.toFixed(2)}{costs.checkoutBySource.imported ? ` · Other recorded prices: $${costs.checkoutBySource.imported.toFixed(2)}` : ""}.</p> : null}
             <p>{draft.groceryDemand.lines.filter((line) => line.pantry.applied > 0).length} grocery lines use pantry stock · {recentBatches} selections repeat a recipe from the last {visibleResult?.request.recentLookbackDays ?? 28} days.</p>
             <p>{calories.length ? `${Math.round(calories.reduce((sum, value) => sum + value, 0))} reported kcal across ${calories.length} of ${planned} meals` : "Calories unavailable for the proposed meals"} · {draft.cookEvents.filter((event) => new Intl.DateTimeFormat("en", { weekday: "short", timeZone }).format(new Date(event.intendedAt)) === "Sun").length} Sunday cook sessions.</p>
           </div>
@@ -709,6 +730,7 @@ export function GenerateWeekExperience({
                   const recipe = item.recipeId
                     ? recipeById.get(item.recipeId)
                     : null;
+                  const side = recipe && suggestedMealSide(recipe);
                   const override = overrides[requirementKey(date, meal)] ?? {};
                   return (
                     <div className={`generated-meal ${item.status}`} key={meal}>
@@ -764,6 +786,7 @@ export function GenerateWeekExperience({
                             {item.requestedPortions === 1 ? "" : "s"} ·{" "}
                             {serviceLabel(item.service)}
                           </small>
+                          {side && <small>Optional side for a heartier meal: {side}.</small>}
                           {item.recipeId ? <MealFeedback key={item.recipeId} mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={() => setDraftFeedbackRevision((revision) => revision + 1)}/> : null}
                           <div className="generated-actions">
                             <button
