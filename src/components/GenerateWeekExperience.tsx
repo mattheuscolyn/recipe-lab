@@ -223,7 +223,13 @@ export function GenerateWeekExperience({
     window.setTimeout(async () => {
       try {
         const nextConfiguration = configuration(nextOverrides);
-        const request = buildGenerateWeekPreviewRequest(nextConfiguration);
+        // Start new current and future drafts from available time. Saved edits
+        // and historical drafts retain their original scheduling windows.
+        const earliestCookingStart = !acceptedPlan && nextConfiguration.historyAsOf &&
+            shiftIsoDate(weekStart, 6) >= nextConfiguration.historyAsOf
+          ? new Date().toISOString()
+          : undefined;
+        const request = buildGenerateWeekPreviewRequest({ ...nextConfiguration, earliestCookingStart });
         const draft = await generateWeekDraftAsync({
           request: targetedMealId && result ? pinOtherMealChoices(request, result.draft, targetedMealId) : request,
           ingredients,

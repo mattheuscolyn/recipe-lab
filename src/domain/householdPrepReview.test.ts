@@ -112,3 +112,17 @@ it('requires a cited selection for a ranged yield and uses it to size the batch'
     ...config, personalRecipes: [recipe], overrides: {},
   })).toThrow(/inside the source range/)
 })
+
+it('never offers past Sunday prep when starting a current-week draft on Tuesday', () => {
+  const overlay = applyHouseholdPrepReviews(base.slice(0, 1), [review(0, { fridgeHours: 72 })])
+  const earliestCookingStart = '2026-12-01T21:00:00.000Z'
+  const request = buildGenerateWeekPreviewRequest({
+    ...config, earliestCookingStart, includedMeals: { breakfast: false, lunch: true, dinner: false },
+    portions: { breakfast: 2, lunch: 1, dinner: 2 }, lunchDays: [2], overrides: {},
+    personalRecipes: overlay.recipes, personalAssessments: overlay.assessments,
+  })
+  expect(request.cookingWindows.every(({ start }) => start >= earliestCookingStart)).toBe(true)
+  const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options })
+  expect(draft.status).toBe('complete')
+  expect(draft.selectedRoutes[0].cookingStartsAt! >= earliestCookingStart).toBe(true)
+})
