@@ -1,3 +1,4 @@
+import { appStorage } from '../cloud/storage'
 import { useState } from 'react'
 import { libraryRecipes, libraryIngredients } from '../data/recipeLibrary'
 import { unitCodeSchema, type RecipeV2, type UnitCode } from '../domain/catalog'
@@ -39,7 +40,7 @@ export function BulkRecipeReview({ library, onSaved }: { library: PersonalRecipe
         })
         return input
       })
-      onSaved(enableReviewedImports(window.localStorage, library, inputs, ingredients))
+      onSaved(enableReviewedImports(appStorage(), library, inputs, ingredients))
       setMessage(`Enabled ${inputs.length} recipes for fresh meals.`)
       setSelected([]); setConfirmed(false)
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not enable these recipes.') }

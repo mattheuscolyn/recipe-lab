@@ -1,3 +1,4 @@
+import { appStorage } from '../cloud/storage'
 import { confirmGroceryPurchase, groceryPurchaseKey, outstandingShoppingDemand, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
 import type { PantryLot } from "../domain/personalData";
 import { loadLocalPrices } from "../domain/basketPricing";
@@ -27,7 +28,7 @@ const friendly = (
 
 function readChecks(): Record<string, boolean> {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(CHECKS_KEY) ?? "{}");
+    const parsed = JSON.parse(appStorage().getItem(CHECKS_KEY) ?? "{}");
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
       ? (parsed as Record<string, boolean>)
       : {};
@@ -264,7 +265,7 @@ export function AcceptedWeekGrocery({
     const next = { ...checks, [key]: checked };
     setChecks(next);
     try {
-      window.localStorage.setItem(CHECKS_KEY, JSON.stringify(next));
+      appStorage().setItem(CHECKS_KEY, JSON.stringify(next));
     } catch {
       /* keep the current session usable */
     }
@@ -274,7 +275,7 @@ export function AcceptedWeekGrocery({
   const demandSaved = envelope.current.groceryProvenance.demand;
   const planned = envelope.current.draft.meals.filter(({ status }) => status === "planned");
   const [ingredients] = useState(() => {
-    const library = inspectPersonalRecipeLibrary(window.localStorage).library;
+    const library = inspectPersonalRecipeLibrary(appStorage()).library;
     return library ? personalIngredientCatalog(library, libraryIngredients) : libraryIngredients;
   });
   let demand = demandSaved;

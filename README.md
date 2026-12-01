@@ -63,3 +63,7 @@ docs/MILESTONE_2A.md         Product behavior, storage choice, and QA notes
 | `npm run check` | Run the complete pull-request quality gate |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development standards and [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the release gate.
+
+## Accounts and curated recipes
+
+Use **Library → My Recipes** to choose and review the recipes in your planning collection. For the dedicated Supabase project, sign-in configuration, browser migration, and household sharing, see the [account setup guide](docs/SUPABASE_ACCOUNTS.md).

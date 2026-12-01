@@ -1,3 +1,4 @@
+import { appStorage } from '../cloud/storage'
 import { loadWeeklyOperations, emptyWeeklyOperations } from './weeklyOperations'
 import { z } from 'zod'
 
@@ -37,13 +38,13 @@ const feedbackKey = 'recipe-lab.recipe-feedback.v1'
 export const feedbackSchema = z.object({ disliked: z.array(z.string().uuid()).default([]), notForLunch: z.array(z.string().uuid()).default([]) })
 
 function read<T>(key: string, schema: z.ZodType<T>, fallback: T): T {
-  try { return schema.parse(JSON.parse(window.localStorage.getItem(key) ?? 'null')) } catch { return fallback }
+  try { return schema.parse(JSON.parse(appStorage().getItem(key) ?? 'null')) } catch { return fallback }
 }
 
 export const loadHouseholdSettings = () => read(settingsKey, settingsSchema, settingsSchema.parse({}))
-export const saveHouseholdSettings = (settings: HouseholdSettings) => window.localStorage.setItem(settingsKey, JSON.stringify(settingsSchema.parse(settings)))
+export const saveHouseholdSettings = (settings: HouseholdSettings) => appStorage().setItem(settingsKey, JSON.stringify(settingsSchema.parse(settings)))
 function operationalMeals() {
-  try { return loadWeeklyOperations(window.localStorage).eaten } catch { return emptyWeeklyOperations().eaten }
+  try { return loadWeeklyOperations(appStorage()).eaten } catch { return emptyWeeklyOperations().eaten }
 }
 export function loadEatingHistory(actual = operationalMeals()): RecordedMeal[] {
   const legacy = read(historyKey, historySchema, [])
@@ -90,14 +91,14 @@ export const loadRecipeFeedback = () => read(feedbackKey, feedbackSchema, feedba
 export function saveEatingHistory(entry: RecordedMeal | { id: string }) {
   const previous = read(historyKey, historySchema, []).filter(({ id }) => id !== entry.id)
   const next = 'recipeId' in entry ? [...previous, recordedMealSchema.parse(entry)] : previous
-  window.localStorage.setItem(historyKey, JSON.stringify(next))
+  appStorage().setItem(historyKey, JSON.stringify(next))
 }
 
 export function toggleRecipeFeedback(recipeId: string, kind: 'disliked' | 'notForLunch') {
   const previous = loadRecipeFeedback()
   const entries = previous[kind]
   const next = { ...previous, [kind]: entries.includes(recipeId) ? entries.filter((id) => id !== recipeId) : [...entries, recipeId] }
-  window.localStorage.setItem(feedbackKey, JSON.stringify(feedbackSchema.parse(next)))
+  appStorage().setItem(feedbackKey, JSON.stringify(feedbackSchema.parse(next)))
 }
 
 export function eatingPreferences(history: RecordedMeal[], ratings: Record<string, number | null>, disliked: string[]) {

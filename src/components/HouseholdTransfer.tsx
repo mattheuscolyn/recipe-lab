@@ -1,3 +1,4 @@
+import { appStorage, usingCloudStorage } from '../cloud/storage'
 import { useState, type ChangeEvent } from 'react'
 import { exportHousehold, restoreHousehold, reviewHouseholdImport } from '../domain/householdTransfer'
 
@@ -8,7 +9,7 @@ export function HouseholdTransfer() {
   const download = () => {
     try {
       const now = new Date().toISOString()
-      const url = URL.createObjectURL(new Blob([exportHousehold(window.localStorage, now)], { type: 'application/json' }))
+      const url = URL.createObjectURL(new Blob([exportHousehold(appStorage(), now)], { type: 'application/json' }))
       const link = document.createElement('a')
       link.href = url
       link.download = `recipe-lab-household-${now.slice(0, 10)}.json`
@@ -25,14 +26,14 @@ export function HouseholdTransfer() {
     setReview(null)
     setDownloaded(false)
     try {
-      setReview(reviewHouseholdImport(window.localStorage, await file.text()))
+      setReview(reviewHouseholdImport(appStorage(), await file.text()))
       setStatus('')
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not open household backup.') }
   }
   const restore = () => {
     if (!review) return
     try {
-      restoreHousehold(window.localStorage, review, downloaded)
+      restoreHousehold(appStorage(), review, downloaded)
       window.location.reload()
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not restore household backup.') }
   }
@@ -40,7 +41,7 @@ export function HouseholdTransfer() {
     <strong>Move your household data</strong>
     <p>Download recipes, reviews, pantry, prices, meal history, saved weeks, and shopping progress in one file.</p>
     <div className="section-jumps"><button type="button" onClick={download}>Download household backup</button>
-      <label className="button-label">Open household backup<input aria-label="Open household backup" type="file" accept=".json,application/json" onChange={(event) => void open(event)}/></label>
+      {!usingCloudStorage() ? <label className="button-label">Open household backup<input aria-label="Open household backup" type="file" accept=".json,application/json" onChange={(event) => void open(event)}/></label> : null}
     </div>
     {review ? <div>
       <p>Backup created {new Date(review.backup.exportedAt).toLocaleString()}.</p>

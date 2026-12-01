@@ -1,6 +1,8 @@
+import { curatedRecipes } from '../domain/recipeNotes'
+import { appStorage, usingCloudStorage } from '../cloud/storage'
 import { useEffect, useMemo, useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients } from "../data/recipeLibrary";
-import { activePersonalRecipes, inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
+import { inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
 import { pinOtherMealChoices, preservedOtherMeals, requestSavedWeekEdit, type SavedWeekEdit } from "../domain/savedWeekEdits";
 import { generateWeekDraftAsync } from "../domain/generateWeekDraftAsync";
 import { PrepChecklist } from "./PrepChecklist";
@@ -73,7 +75,7 @@ export function V3PlannerPreview({
   const [commitMessage, setCommitMessage] = useState<string | null>(null);
   const [acceptedPlan, setAcceptedPlan] =
     useState<AcceptedWeekPlanEnvelope | null>(
-      () => loadAcceptedWeekPlan(window.localStorage).envelope,
+      () => loadAcceptedWeekPlan(appStorage()).envelope,
     );
   const [editingWeek, setEditingWeek] = useState(false);
   const [feedbackRevision, setFeedbackRevision] = useState(0);
@@ -111,7 +113,7 @@ export function V3PlannerPreview({
     "UTC";
   const pantry = pantryAvailability(pantryLots, localDateForInstant(new Date().toISOString(), timeZone));
   const visiblePlan = savedWeekFor(acceptedPlan, weekStart);
-  const privateLibrary = inspectPersonalRecipeLibrary(window.localStorage).library;
+  const privateLibrary = inspectPersonalRecipeLibrary(appStorage()).library;
   const cookingIngredients = privateLibrary ? personalIngredientCatalog(privateLibrary, canonicalIngredients) : canonicalIngredients;
   const save = () => {
     const result = onCommit();
@@ -131,8 +133,8 @@ export function V3PlannerPreview({
     setEditingWeek(true);
     setWeekEditMessage("Recalculating meals, cooking batches, and groceries…");
     try {
-      const library = inspectPersonalRecipeLibrary(window.localStorage).library;
-      const reviewed = applyHouseholdPrepReviews(library ? activePersonalRecipes(library) : [], loadPrepReviews());
+      const library = inspectPersonalRecipeLibrary(appStorage()).library;
+      const reviewed = applyHouseholdPrepReviews(library ? curatedRecipes(library) : [], loadPrepReviews());
       const { generationRequest, request, targetId, unlockMealRequirementId } = requestSavedWeekEdit(acceptedPlan.current, edit, pantry, reviewed.recipes, reviewed.assessments);
       const draft = await generateWeekDraftAsync({
         request: edit.action === "try-another" ? pinOtherMealChoices(generationRequest, acceptedPlan.current.draft, targetId) : generationRequest,
@@ -163,7 +165,7 @@ export function V3PlannerPreview({
   };
   const saveWeekEdit = () => {
     if (!weekEdit) return;
-    const result = commitAcceptedWeekPlan(window.localStorage, weekEdit.candidate, { expectedFingerprint: weekEdit.fingerprint, activationEnabled: true });
+    const result = commitAcceptedWeekPlan(appStorage(), weekEdit.candidate, { expectedFingerprint: weekEdit.fingerprint, activationEnabled: true });
     if (result.envelope) { setAcceptedPlan(result.envelope); setWeekEdit(null); }
     setWeekEditMessage(result.persisted ? "Week and shopping list updated." : result.error ?? "Could not save the edit.");
   };
@@ -230,7 +232,7 @@ export function V3PlannerPreview({
             </> : null}
             {onGrocery ? <button type="button" onClick={onGrocery}>Open Grocery</button> : null}
             {acceptedPlan?.previous && visiblePlan === acceptedPlan && !weekEdit && !editingWeek ? <button type="button" onClick={() => {
-              const result = rollbackAcceptedWeekPlanTransaction(window.localStorage, acceptedPlan.fingerprint, new Date().toISOString());
+              const result = rollbackAcceptedWeekPlanTransaction(appStorage(), acceptedPlan.fingerprint, new Date().toISOString());
               if (result.envelope) setAcceptedPlan(result.envelope);
               setWeekEditMessage(result.persisted ? "Previous saved week restored." : result.error ?? "Could not restore the previous week.");
             }}>Restore previous saved version</button> : null}
@@ -458,7 +460,7 @@ export function V3PlannerPreview({
             <span>Available now</span>
             <h3>Local plan saving</h3>
             <p>
-              Accepted weeks remain private in this browser. Pantry quantities
+              {usingCloudStorage() ? "Saved weeks belong to the selected kitchen." : "Accepted weeks remain private in this browser."} Pantry quantities
               are never automatically consumed.
             </p>
           </article>

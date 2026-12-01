@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local frontend configuration
+.env.local
+.env.*.local
+
+# Supabase CLI working files
+supabase/.temp/
+supabase/.branches/

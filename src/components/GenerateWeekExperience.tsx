@@ -1,3 +1,4 @@
+import { activeCloudAccount, appStorage, usingCloudStorage } from '../cloud/storage'
 import type { WeeklyOperations } from '../domain/weeklyOperations';
 import { useEffect, useMemo, useState } from "react";
 import { libraryIngredients as canonicalIngredients, libraryRecipes } from "../data/recipeLibrary";
@@ -16,13 +17,12 @@ import type { PlanningRequest } from "../domain/generatorV3";
 import { recentRecipeIds, type WeekDraft } from "../domain/weekGeneratorV3";
 import { generateWeekDraftAsync } from "../domain/generateWeekDraftAsync";
 import {
-  activePersonalRecipes,
   emptyPersonalRecipeLibrary,
   inspectPersonalRecipeLibrary,
   personalIngredientCatalog,
 } from "../domain/personalRecipesV3";
 import { PersonalRecipeForm } from "./PersonalRecipeForm";
-import { BulkRecipeReview } from "./BulkRecipeReview";
+import { curatedRecipes, notePlanningSignals } from "../domain/recipeNotes";
 import { combineMealVotes, eatingPreferences, loadEatingHistory, loadRecordedMealPreferences, loadHouseholdSettings, loadRecipeFeedback, saveHouseholdSettings } from "../domain/householdPlanning";
 import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
 import { pinOtherMealChoices, preservedOtherMeals } from "../domain/savedWeekEdits";
@@ -129,13 +129,13 @@ export function GenerateWeekExperience({
   );
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [personalLoad] = useState(() =>
-    inspectPersonalRecipeLibrary(window.localStorage),
+    inspectPersonalRecipeLibrary(appStorage()),
   );
   const [personalLibrary, setPersonalLibrary] = useState(
     () => personalLoad.library ?? emptyPersonalRecipeLibrary(),
   );
   const personalRecipes = useMemo(
-    () => activePersonalRecipes(personalLibrary),
+    () => curatedRecipes(personalLibrary),
     [personalLibrary],
   );
   const reviewedPrep = useMemo(() => applyHouseholdPrepReviews(personalRecipes, prepReviews), [personalRecipes, prepReviews]);
@@ -156,7 +156,9 @@ export function GenerateWeekExperience({
   const configuration = (
     nextOverrides = overrides,
     nextMode: GenerateWeekMode = mode,
-  ) => ({
+  ) => {
+    const notes = notePlanningSignals(appStorage(), activeCloudAccount()?.user);
+    return {
     weekStart,
     timeZone,
     mode: nextMode,
@@ -167,31 +169,33 @@ export function GenerateWeekExperience({
     officeLunches,
     cookLunchAtHome,
     avoidedRecipeIds,
-    preferredRecipeIds: [...new Set([...preferredRecipeIds, ...history.actual.makeAgain])],
+    preferredRecipeIds: [...new Set([...preferredRecipeIds, ...history.actual.makeAgain, ...notes.makeAgain])],
     householdVotes: combineMealVotes(householdVotes, history.actual),
     lunchDays,
     dinnerDays,
     recentLookbackDays: lookbackDays,
     historyAsOf: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
-    recentMeals: history.meals,
+    recentMeals: [...history.meals, ...notes.recentMeals],
     ratings: {
       ...eatingPreferences(history.meals, Object.fromEntries(Object.entries(householdPreferences ?? currentPersonalData?.preferences ?? {}).map(([id, preference]) => [id, preference.personalRating])), []),
       ...Object.fromEntries(Object.entries(history.actual.byRecipe).flatMap(([id, opinions]) => {
         const scores = Object.values(opinions);
         return scores.length ? [[id, Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)]] : [];
       })),
+      ...notes.ratings,
       ...Object.fromEntries(history.feedback.disliked.map((id) => [id, 1])),
     },
-    notForLunch: [...new Set([...history.feedback.notForLunch, ...history.actual.notForLunch, ...reviewedPrep.excludedLunchIds])],
+    notForLunch: [...new Set([...history.feedback.notForLunch, ...history.actual.notForLunch, ...notes.notForLunch, ...reviewedPrep.excludedLunchIds])],
     allowOfficeRice,
     allowOfficeAssembly,
     costPriority,
     prices: loadLocalPrices(ingredients),
     overrides: nextOverrides,
     pantry,
-    personalRecipes: reviewedPrep.recipes,
-    personalAssessments: reviewedPrep.assessments,
-  });
+    personalRecipes: reviewedPrep.recipes.map((recipe) => notes.notForPrep.includes(recipe.identity.recipeId) ? personalRecipes.find(({ identity }) => identity.recipeId === recipe.identity.recipeId)! : recipe),
+    personalAssessments: reviewedPrep.assessments.filter(({ recipeId }) => !notes.notForPrep.includes(recipeId)),
+    };
+  };
   const generate = (
     nextOverrides = overrides,
     nextMode: GenerateWeekMode = mode,
@@ -324,7 +328,7 @@ export function GenerateWeekExperience({
   const acceptWeek = () => {
     if (!acceptanceReview?.candidate) return;
     const saved = commitAcceptedWeekPlan(
-      window.localStorage,
+      appStorage(),
       acceptanceReview.candidate,
       {
         expectedFingerprint: acceptedPlan?.fingerprint ?? null,
@@ -383,12 +387,11 @@ export function GenerateWeekExperience({
         <span>
           {mode === "demo"
             ? "Clearly synthetic recipes demonstrate the real engine. They cannot be accepted as production recipes."
-            : `${catalog.productionEligibleCount} authorized production recipe${catalog.productionEligibleCount === 1 ? "" : "s"} plus ${catalog.personalEligibleCount ?? 0} browser-local personal recipe${catalog.personalEligibleCount === 1 ? "" : "s"}. No approval safeguards are bypassed.`}
+            : `${catalog.personalEligibleCount} curated recipe${catalog.personalEligibleCount === 1 ? "" : "s"} available. Add recipes in My Recipes to build your planning collection.`}
         </span>
       </div>
       {mode === "real" ? (
         <><HouseholdPrepReview recipes={personalRecipes} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
-        <BulkRecipeReview library={personalLibrary} onSaved={(next) => { setPersonalLibrary(next); setResult(null); setAcceptanceReview(null); }} />
         <PersonalRecipeForm
           library={personalLibrary}
           recoveryError={personalLoad.error}
@@ -1113,7 +1116,7 @@ export function GenerateWeekExperience({
                   </p>
                 ) : (
                   <p className="v3-commit-message">
-                    Saving writes only to this browser. It never marks food
+                    {usingCloudStorage() ? "Saving writes to this kitchen’s Supabase workspace." : "Saving writes only to this browser."} It never marks food
                     cooked or deducts pantry inventory.
                   </p>
                 )}

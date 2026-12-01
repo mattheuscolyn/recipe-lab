@@ -1,3 +1,4 @@
+import { appStorage } from '../cloud/storage'
 import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient, type PackageOffer } from './catalog'
 import { calculatePackagePurchase } from './grocery'
@@ -51,13 +52,13 @@ export function loadLocalPrices(ingredients: CanonicalIngredient[]): LocalPrice[
 }
 
 function readOverrides() {
-  try { return localPriceSchema.array().parse(JSON.parse(window.localStorage.getItem(storageKey) ?? '[]')) } catch { return [] }
+  try { return localPriceSchema.array().parse(JSON.parse(appStorage().getItem(storageKey) ?? '[]')) } catch { return [] }
 }
 
 export function saveLocalPrice(price: LocalPrice) {
   const validated = localPriceSchema.parse(price)
   const next = [...readOverrides().filter((item) => priceKey(item) !== priceKey(validated)), validated]
-  window.localStorage.setItem(storageKey, JSON.stringify(next))
+  appStorage().setItem(storageKey, JSON.stringify(next))
 }
 
 function toOffer(price: LocalPrice): PackageOffer {

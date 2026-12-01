@@ -1,3 +1,4 @@
+import { appStorage } from '../cloud/storage'
 import { useState } from 'react'
 import type { PlanningRequest } from '../domain/generatorV3'
 import type { WeekDraft } from '../domain/weekGeneratorV3'
@@ -7,7 +8,7 @@ import { formatAmount } from '../domain/units'
 const storageKey = 'recipe-lab.prep-checklist.v1'
 const readChecked = (): string[] => {
   try {
-    const data: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? '[]')
+    const data: unknown = JSON.parse(appStorage().getItem(storageKey) ?? '[]')
     return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : []
   } catch { return [] }
 }
@@ -23,7 +24,7 @@ export function PrepChecklist({ request, draft }: { request: PlanningRequest; dr
   const tick = (id: string, done: boolean) => {
     const next = readChecked().filter((item) => item !== id)
     if (done) next.push(id)
-    try { window.localStorage.setItem(storageKey, JSON.stringify(next)); setChecked(next) }
+    try { appStorage().setItem(storageKey, JSON.stringify(next)); setChecked(next) }
     catch { setMessage('Could not save the checklist change in this browser.') }
   }
   const checkbox = (id: string, label: string) => <label className="prep-task"><input type="checkbox" checked={checked.includes(id)} onChange={(event) => tick(id, event.target.checked)}/>{label}</label>
