@@ -27,4 +27,3 @@ export function parseIngredientLine(originalText) {
   const name = (tail || clean).replace(/^of\s+/i, '').replace(/[, ]+(?:to taste|as needed|for serving|optional)\b.*$/i, '').replace(/\s*\(optional\)$/i, '').trim()
   return { name: name || clean, optional, toTaste, quantity: supported ? { amount: number, unit, approximate: /^(about|approximately|~)/i.test(clean) } : null }
 }
-
