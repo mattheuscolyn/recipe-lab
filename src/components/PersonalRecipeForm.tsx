@@ -1,3 +1,4 @@
+import { ActionMenu } from './ActionMenu';
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { readRecipePhoto, saveRecipePhoto, uploadRecipePhoto } from '../cloud/recipePhotos';
 import { RecipeNotes } from './RecipeNotes';
@@ -86,6 +87,13 @@ export function PersonalRecipeForm({
   const [reportedTimes, setReportedTimes] = useState<{ prepMinutes: number | null; cookMinutes: number | null; totalMinutes: number | null }>();
   const [readingSource, setReadingSource] = useState(false);
   const sourceAttempt = useRef(0);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const focusEditor = () => window.requestAnimationFrame(() => editorHeading.current?.focus());
+  const focusLibrary = (id: string | null) => window.requestAnimationFrame(() =>
+    (id ? editButtons.current.get(id) ?? addButton.current : addButton.current)?.focus(),
+  );
   const [roles, setRoles] = useState<MealKind[]>(["dinner"]);
   const [ingredients, setIngredients] = useState<Row[]>([newRow()]);
   const [confirmed, setConfirmed] = useState(false);
@@ -171,6 +179,7 @@ export function PersonalRecipeForm({
     setIngredientQueries({});
     setMessage(null);
     setOpen(true);
+    focusEditor();
   };
   const download = (contents: string, name: string) => {
     const url = URL.createObjectURL(
@@ -239,10 +248,11 @@ export function PersonalRecipeForm({
       if (photo) saveRecipePhoto(personalRecipeId, photo, storage);
       onSaved(next);
       setMessage(
-        `${title} ${editingId ? "has a new immutable revision" : inPlan ? "was added to your planning collection" : "was saved in your library"}. Storage and leftovers remain unavailable; generated drafts were invalidated.`,
+        inPlan ? `${title} is ready for fresh-meal planning.` : `${title} was saved in My Recipes.`,
       );
       reset();
       setOpen(false);
+      focusLibrary(personalRecipeId);
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -261,9 +271,8 @@ export function PersonalRecipeForm({
       );
       onSaved(next);
       setDeleteId(null);
-      setMessage(
-        "Recipe removed. Immutable revisions in exported backups remain recoverable; generated drafts were invalidated.",
-      );
+      setMessage("Recipe removed from My Recipes.");
+      focusLibrary(null);
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Recipe could not be removed.",
@@ -292,7 +301,7 @@ export function PersonalRecipeForm({
       updateRow(index, { ingredientId: id, variantId });
       setIngredientQueries((current) => ({ ...current, [index]: "" }));
       setMessage(
-        `${name} was added as a private ingredient. Recipe Lab will consolidate exact compatible units and flag other conversions.`,
+        `${name} was added to your ingredients.`,
       );
     } catch (error) {
       setMessage(
@@ -332,43 +341,22 @@ export function PersonalRecipeForm({
   if (!open)
     return (
       <section className="personal-recipe-entry">
-        <div>
-          <p className="eyebrow">My Recipes · curated collection</p>
-          <h3>
-            {recipes.length
-              ? `${recipes.length} personal recipe${recipes.length === 1 ? "" : "s"}`
-              : "Add a recipe you use."}
-          </h3>
-          <p>
-            Enter the ordinary planning details you know. Optional notes stay
-            attached to the recipe; edits create revisions instead of
-            overwriting history.
-          </p>
-        </div>
-        <div className="personal-library-actions">
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
+        <div className="library-toolbar">
+          <span className="library-count">{recipes.length} {recipes.length === 1 ? "recipe" : "recipes"}</span>
+          <div className="personal-library-actions">
+            <button type="button" className="primary" ref={addButton} onClick={() => {
               reset();
               setOpen(true);
               setMessage(null);
-            }}
-          >
-            Add recipe
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              download(
-                exportPersonalRecipeLibrary(library),
-                "recipe-lab-personal-recipes.json",
-              )
-            }
-            disabled={!recipes.length}
-          >
-            Export JSON
-          </button>
+              focusEditor();
+            }}>Add recipe</button>
+            <ActionMenu label="Library options" className="library-menu">
+              <button type="button" disabled={!recipes.length} onClick={() =>
+                download(exportPersonalRecipeLibrary(library), "recipe-lab-personal-recipes.json")
+              }>Export JSON</button>
+              {!recipes.length ? <small>Add a recipe to enable export.</small> : null}
+            </ActionMenu>
+          </div>
         </div>
         {recoveryError ? (
           <div className="personal-error" role="alert">
@@ -392,80 +380,65 @@ export function PersonalRecipeForm({
         {recipes.length ? (
           <div className="personal-recipe-library">
             {library.recipes.map((record) => {
-              const recipe = recipes.find(
-                ({ identity }) => identity.recipeId === record.personalRecipeId,
-              )!;
+              const id = record.personalRecipeId;
+              const recipe = recipes.find(({ identity }) => identity.recipeId === id)!;
+              const servings = recipe.output.sourceServing.servingsPerRecipe;
+              const minutes = recipe.effort.totalMinutes.value;
               return (
-                <article key={record.personalRecipeId}>
-                  <div>
-                    <RecipeThumbnail recipeId={record.personalRecipeId} showAttribution/>
-                    <div>
-                      <strong>{recipe.identity.title}</strong>
-                      <small>
-                        {recipe.mealRoles.primary.join(" · ")} ·{" "}
-                        {record.revisions.length} revision
-                        {record.revisions.length === 1 ? "" : "s"} · {isInPlanningCollection(record.personalRecipeId) ? "In planning collection" : "Library only"}
-                      </small>
+                <article className="library-card" key={id}>
+                  <header className="recipe-card-heading">
+                    <RecipeThumbnail recipeId={id} showAttribution/>
+                    <div className="recipe-card-title">
+                      <h2>{recipe.identity.title}</h2>
+                      <ul className="recipe-meta">
+                        {minutes !== null ? <li>{minutes} min</li> : null}
+                        {servings !== null ? <li>{servings} {servings === 1 ? "serving" : "servings"}</li> : null}
+                        <li className="recipe-roles">{recipe.mealRoles.primary.join(" / ")}</li>
+                      </ul>
+                      <span className="collection-state">{isInPlanningCollection(id) ? "In planning collection" : "Library only"}</span>
                     </div>
+                  </header>
+                  <div className="recipe-card-actions">
+                    <button type="button" className="primary" ref={(button) => {
+                      if (button) editButtons.current.set(id, button);
+                      else editButtons.current.delete(id);
+                    }} onClick={() => startEdit(id)}>Edit recipe</button>
+                    {!recipe.source.canonicalUrl.includes('.invalid/') ? <a className="inline-action" href={recipe.source.canonicalUrl} target="_blank" rel="noreferrer">Original recipe</a> : null}
                   </div>
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => startEdit(record.personalRecipeId)}
-                    >
-                      Edit
-                    </button>
-                    {!recipe.source.canonicalUrl.includes('.invalid/') ? <a href={recipe.source.canonicalUrl} target="_blank" rel="noreferrer">Open original source</a> : null}
-                    <RecipeNotes recipeId={record.personalRecipeId} onSave={() => onSaved({ ...library })}/>
-                    <details>
+                  <RecipeNotes recipeId={id} onSave={() => onSaved({ ...library })}/>
+                  <ActionMenu label="Recipe options" className="recipe-options">
+                    <details className="recipe-history">
                       <summary>History</summary>
                       <ol>
-                        {[...record.revisions]
-                          .reverse()
-                          .map(({ input, recipe: revision }) => (
-                            <li key={revision.identity.revisionId}>
-                              <strong>
-                                r{input.revision} · {input.title}
-                              </strong>
-                              <span>
-                                {new Date(input.updatedAt).toLocaleString()} ·{" "}
-                                {revision.identity.revisionId}
-                              </span>
-                            </li>
-                          ))}
+                        {[...record.revisions].reverse().map(({ input, recipe: revision }) => (
+                          <li key={revision.identity.revisionId}>
+                            <strong>{input.title}</strong>
+                            <span>{new Date(input.updatedAt).toLocaleDateString()} · Version {input.revision}</span>
+                          </li>
+                        ))}
                       </ol>
                     </details>
-                    {deleteId === record.personalRecipeId ? (
-                      <>
-                        <button type="button" onClick={() => setDeleteId(null)}>
-                          Keep
-                        </button>
-                        <button
-                          type="button"
-                          className="danger"
-                          onClick={() => remove(record.personalRecipeId)}
-                        >
-                          Confirm delete
-                        </button>
-                      </>
+                    {deleteId === id ? (
+                      <div className="recipe-delete-confirm">
+                        <p>Remove this recipe from your library?</p>
+                        <button type="button" className="danger" onClick={() => remove(id)}>Confirm delete</button>
+                        <button type="button" onClick={() => setDeleteId(null)}>Keep recipe</button>
+                      </div>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setDeleteId(record.personalRecipeId)}
-                      >
-                        Delete…
-                      </button>
+                      <button type="button" className="danger" onClick={() => setDeleteId(id)}>Delete recipe…</button>
                     )}
-                  </div>
+                  </ActionMenu>
                 </article>
               );
             })}
           </div>
-        ) : null}
-        <p className="personal-catalog-note">
-          Private ingredients stay in your workspace. Exact compatible units
-          consolidate; uncertain conversions remain visible for review.
-        </p>
+        ) : (
+          <div className="library-empty">
+            <span className="recipe-thumbnail recipe-photo-placeholder" aria-hidden="true"/>
+            <h2>Keep the recipes you love</h2>
+            <p>Save a recipe link or add one of your own. Choose which dishes to include in your weekly plans.</p>
+          </div>
+        )}
         {message ? <p role="status">{message}</p> : null}
       </section>
     );
@@ -477,28 +450,22 @@ export function PersonalRecipeForm({
     >
       <div className="personal-form-heading">
         <div>
-          <p className="eyebrow">Your private kitchen</p>
-          <h3 id="personal-recipe-title">
-            {editingId ? "Edit personal recipe" : "Add a personal recipe"}
-          </h3>
+          <h2 id="personal-recipe-title" tabIndex={-1} ref={editorHeading}>
+            {editingId ? "Edit recipe" : "Add recipe"}
+          </h2>
         </div>
         <button
           type="button"
           onClick={() => {
             setOpen(false);
             reset();
+            focusLibrary(editingId);
           }}
         >
           Cancel
         </button>
       </div>
-      <p className="personal-boundary">
-
-        {editingId
-          ? "Saving creates a new revision."
-          : "Recipe Lab will use the facts you confirm for fresh planning."}{" "}
-        Storage notes remain notes until separately safety-reviewed.
-      </p>
+      <p className="field-hint">Use Plan’s prep review before scheduling this recipe for leftovers or make-ahead meals.</p>
       <div className="cycle-fields recipe-url-fields">
         <label>Recipe source URL <input type="url" value={sourceUrl} placeholder="https://…" onChange={(event) => {
           sourceAttempt.current += 1;
@@ -782,7 +749,7 @@ export function PersonalRecipeForm({
               </button>
               {query && (!ingredient || matches.length === 0) ? (
                 <small>
-                  No normalized match.{" "}
+                  No matching ingredient.{" "}
                   <button
                     type="button"
                     onClick={() =>
@@ -791,8 +758,7 @@ export function PersonalRecipeForm({
                   >
                     Add “{ingredientQueries[index].trim()}” privately
                   </button>{" "}
-                  using the selected unit; incompatible conversions will stay
-                  unresolved.
+                  with the selected unit.
                 </small>
               ) : null}
             </div>
@@ -800,7 +766,7 @@ export function PersonalRecipeForm({
         })}
       </div>
       <div className="personal-confirmations">
-        <label className="check-label"><input type="checkbox" checked={inPlan} onChange={(event) => setInPlan(event.target.checked)}/> Include in my active planning collection</label>
+        <label className="check-label"><input type="checkbox" checked={inPlan} onChange={(event) => setInPlan(event.target.checked)}/> Include in weekly planning</label>
         <label>
           <input
             type="checkbox"
@@ -811,7 +777,7 @@ export function PersonalRecipeForm({
             <strong>
               I reviewed the source, portions, time, selected ingredients, and meal roles.
             </strong>{" "}
-            Enable fresh planning separately. Use a prep review for storage, reheating, and leftovers.
+            This confirms the recipe details for fresh meals only.
           </span>
         </label>
       </div>
@@ -826,6 +792,7 @@ export function PersonalRecipeForm({
           onClick={() => {
             setOpen(false);
             reset();
+            focusLibrary(editingId);
           }}
         >
           Cancel
@@ -844,7 +811,7 @@ export function PersonalRecipeForm({
           }
           onClick={() => void save()}
         >
-          {saving ? "Saving recipe…" : editingId ? "Save new revision" : "Save recipe"}
+          {saving ? "Saving recipe…" : "Save recipe"}
         </button>
       </div>
     </section>

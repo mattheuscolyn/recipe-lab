@@ -1,10 +1,10 @@
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import './App.css'
+import './workspace.css'
 import { appStorage } from './cloud/storage'
 import { PersonalRecipeForm } from './components/PersonalRecipeForm'
 import { PantryLotDialog } from './components/PantryLotDialog'
 import { PreparedRemainders } from './components/WeeklyCooking'
-import { HouseholdTransfer } from './components/HouseholdTransfer'
 import { AcceptedWeekGrocery } from './components/AcceptedWeekPlan'
 import { V3PlannerPreview } from './components/V3PlannerPreview'
 import { emptyWeeklyOperations, loadWeeklyOperations, updateWeeklyOperations, type UpdateWeeklyOperations } from './domain/weeklyOperations'
@@ -31,7 +31,7 @@ function CuratedLibrary() {
   return <PersonalRecipeForm library={library} onSaved={setLibrary} recoveryError={loaded.error} recoveryRaw={loaded.rawRecovery}/>
 }
 
-export default function App() {
+export default function App({ account, accountNotice }: { account?: ReactNode; accountNotice?: ReactNode }) {
   const [section, setSection] = useState<Section>('library')
   const [classic] = useState(() => loadPersonalData(appStorage()).data)
   const [savedData] = useState(() => loadPersonalDataV3(appStorage(), classic))
@@ -97,22 +97,90 @@ export default function App() {
   })()
 
 
-  return <div className="app-shell">
+  const mainRef = useRef<HTMLDivElement>(null)
+  const previousSection = useRef(section)
+  useEffect(() => {
+    if (previousSection.current === section) return
+    previousSection.current = section
+    const heading = mainRef.current?.querySelector<HTMLElement>('main h1')
+    if (heading) {
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+    }
+    mainRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [section])
+
+  return <div className="app-shell" ref={mainRef}>
     <header className="app-header">
-      <button type="button" className="brand" onClick={() => setSection('library')}><span>R</span><b>Recipe Lab</b><small>Private kitchen</small></button>
+      <button type="button" className="brand" onClick={() => setSection('library')}><span aria-hidden="true">R</span><b>Recipe Lab</b></button>
       <nav aria-label="Primary">{sections.map(([id, label]) => <button type="button" key={id} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>{label}</button>)}</nav>
+      {account}
     </header>
+    {accountNotice}
     {stock.error || savedData.error ? <div className="storage-banner" role="status">{stock.error ?? savedData.error}</div> : null}
-    {section === 'library' ? <main className="content-page">
-      <section className="page-heading"><div><p className="eyebrow">Your private kitchen</p><h1>My Recipes</h1><p>Keep the dishes you want to cook again.</p></div><div className="backup-card"><HouseholdTransfer/></div></section>
+    {section === 'library' ? <main className="content-page library-page" id="my-recipes">
+      <div className="page-heading"><div><h1>My Recipes</h1></div></div>
       <CuratedLibrary/>
     </main> : null}
-    {section === 'plan' ? <V3PlannerPreview current={current} pantryLots={pantry} operations={operations} onOperations={updateOperations} weekStart={weekStart} onWeekChange={setWeekStart} onGrocery={() => setSection('grocery')}/> : null}
-    {section === 'pantry' ? <main className="content-page pantry-page"><section className="page-heading compact"><div><p className="eyebrow">Pantry</p><h1>Use what you have.</h1><p>Track exact lots and optional best-by dates. Planning estimates availability but never consumes inventory.</p><div className="section-jumps"><button type="button" onClick={() => setSection('plan')}>← Weekly Plan</button><button type="button" onClick={() => setSection('grocery')}>View Grocery →</button></div></div><div className="pantry-summary"><strong>{pantry.length}</strong><span>recorded lot{pantry.length === 1 ? '' : 's'}</span><button ref={pantryAddButtonRef} type="button" className="primary" onClick={(event) => openNewPantryLot(event.currentTarget)}>＋ Add pantry item</button></div></section><section className="pantry-disclosure"><strong>Planning estimate only</strong><span>Estimates use dated stock before its best-by date. Confirming a purchase adds stock. Confirming batch preparation deducts known amounts.</span></section><section className="browse-tools pantry-tools"><label><span className="sr-only">Search pantry</span><input value={pantryQuery} onChange={(event) => setPantryQuery(event.target.value)} placeholder="Search pantry items or notes…"/></label><div className="filter-row" aria-label="Pantry filters">{([['all','All'],['soon','Use soon'],['none','No date']] as const).map(([value,label]) => <button type="button" key={value} className={pantryFilter === value ? 'active' : ''} aria-pressed={pantryFilter === value} onClick={() => setPantryFilter(value)}>{label}</button>)}</div><p>{pantryLots.length} shown</p></section>{pantry.length === 0 ? <section className="empty-state pantry-empty"><span>🫙</span><h2>Your pantry starts empty</h2><p>Add only inventory you actually have. Recipe Lab will never fabricate pantry quantities.</p><button type="button" onClick={(event) => openNewPantryLot(event.currentTarget)}>Add first pantry item</button></section> : pantryLots.length === 0 ? <section className="empty-state"><span>⌕</span><h2>No pantry lots match</h2><button type="button" onClick={() => { setPantryQuery(''); setPantryFilter('all') }}>Clear filters</button></section> : <section className="pantry-grid">{pantryLots.map((lot) => { const ingredient = ingredientMap.get(lot.canonicalIngredientId); const variant = ingredient?.variants.find(({ id }) => id === lot.variantId); const dateState = pantryDateState(lot.bestBy, todayIso()); return <article className={`pantry-card ${dateState}`} key={lot.id}><header><div><p>{variant?.label ?? lot.variantId}</p><h2>{ingredient?.displayName ?? lot.canonicalIngredientId}</h2></div><span className="date-status">{dateState === 'expired' ? 'Past best-by' : dateState === 'soon' ? 'Use soon' : dateState === 'later' ? 'Dated' : 'No date'}</span></header><strong className="pantry-quantity">{formatAmount(lot.quantity)} <small>{lot.unit}</small></strong>{lot.bestBy ? <p className="best-by">Best by {friendlyDate(lot.bestBy,{month:'long',day:'numeric',year:'numeric'})}</p> : <p className="best-by">No best-by date recorded</p>}{lot.note ? <p className="pantry-note-text">{lot.note}</p> : null}<footer><button type="button" onClick={(event) => setPantryDialog({ lot, newLotId: lot.id, returnFocus: event.currentTarget })}>Edit</button>{deletePantryId === lot.id ? <><span>Delete this lot?</span><button type="button" className="danger" onClick={() => removePantryLot(lot.id)}>Confirm delete</button><button type="button" onClick={() => setDeletePantryId(null)}>Cancel</button></> : <button type="button" onClick={() => setDeletePantryId(lot.id)}>Delete</button>}</footer>{dateState === 'expired' ? <small className="safety-copy">A passed best-by date does not by itself determine safety or disposal.</small> : null}</article>})}</section>}{backupMessage ? <p role="status">{backupMessage}</p> : null}<PreparedRemainders operations={operations} onUpdate={updateOperations}/></main> : null}
+    {section === 'plan' ? <V3PlannerPreview current={current} pantryLots={pantry} operations={operations} onOperations={updateOperations} weekStart={weekStart} onWeekChange={setWeekStart} onGrocery={() => setSection('grocery')} onManageRecipes={() => setSection('library')}/> : null}
+    {section === 'pantry' ? <main className="content-page pantry-page">
+      <div className="page-heading">
+        <div><h1>Pantry</h1><p>Track what you have and what to use soon.</p></div>
+        <button ref={pantryAddButtonRef} type="button" className="primary" onClick={(event) => openNewPantryLot(event.currentTarget)}>Add pantry item</button>
+      </div>
+      {pantry.length ? <>
+        <section className="browse-tools pantry-tools" aria-label="Find pantry items">
+          <label><span className="sr-only">Search pantry</span><input value={pantryQuery} onChange={(event) => setPantryQuery(event.target.value)} placeholder="Search pantry items or notes…"/></label>
+          <div className="filter-row" aria-label="Pantry filters">
+            {([['all', 'All'], ['soon', 'Use soon'], ['none', 'No date']] as const).map(([value, label]) =>
+              <button key={value} type="button" className={pantryFilter === value ? 'active' : ''} aria-pressed={pantryFilter === value} onClick={() => setPantryFilter(value)}>{label}</button>,
+            )}
+          </div>
+          <p>{pantryLots.length} shown</p>
+        </section>
+        <details className="pantry-disclosure">
+          <summary>How pantry stock affects your plan</summary>
+          <p>Only stock with a current best-by date counts toward planning estimates. Confirmed purchases add stock, and confirmed cooking deducts measured quantities.</p>
+        </details>
+        {pantryLots.length ? <section className="pantry-grid" aria-label="Pantry items">
+          {pantryLots.map((lot) => {
+            const ingredient = ingredientMap.get(lot.canonicalIngredientId)
+            const variant = ingredient?.variants.find(({ id }) => id === lot.variantId)
+            const dateState = pantryDateState(lot.bestBy, todayIso())
+            return <article className={`pantry-card ${dateState}`} key={lot.id}>
+              <header>
+                <div><h2>{ingredient?.displayName ?? lot.canonicalIngredientId}</h2><p>{variant?.label ?? lot.variantId}</p></div>
+                <span className="date-status">{dateState === 'expired' ? 'Past best-by' : dateState === 'soon' ? 'Use soon' : dateState === 'later' ? 'Dated' : 'No date'}</span>
+              </header>
+              <strong className="pantry-quantity">{formatAmount(lot.quantity)} <small>{lot.unit}</small></strong>
+              <p className="best-by">{lot.bestBy ? `Best by ${friendlyDate(lot.bestBy, { month: 'long', day: 'numeric', year: 'numeric' })}` : 'No best-by date recorded'}</p>
+              {lot.note ? <p className="pantry-note-text">{lot.note}</p> : null}
+              <footer>
+                <button type="button" onClick={(event) => setPantryDialog({ lot, newLotId: lot.id, returnFocus: event.currentTarget })}>Edit</button>
+                {deletePantryId === lot.id ? <>
+                  <span>Delete this lot?</span>
+                  <button type="button" className="danger" onClick={() => removePantryLot(lot.id)}>Confirm delete</button>
+                  <button type="button" onClick={() => setDeletePantryId(null)}>Cancel</button>
+                </> : <button type="button" onClick={() => setDeletePantryId(lot.id)}>Delete</button>}
+              </footer>
+              {dateState === 'expired' ? <small className="safety-copy">A passed best-by date does not by itself determine safety or disposal.</small> : null}
+            </article>
+          })}
+        </section> : <section className="empty-state">
+          <h2>No pantry items match</h2>
+          <button type="button" onClick={() => { setPantryQuery(''); setPantryFilter('all') }}>Clear filters</button>
+        </section>}
+      </> : <section className="empty-state pantry-empty">
+        <h2>Your pantry is empty</h2>
+        <p>Add ingredients you already have so they can count toward your next shop.</p>
+      </section>}
+      {backupMessage ? <p role="alert">{backupMessage}</p> : null}
+      <PreparedRemainders operations={operations} onUpdate={updateOperations}/>
+    </main> : null}
     {section === 'grocery' && generatedPlanForWeek ? <main className="content-page grocery-page">
       <section className="page-heading compact">
-        <div><p className="eyebrow">Saved generated week</p><h1>One weekly grocery list.</h1>
-        <p>Cooking batches are counted once. Confirmed cooking and purchases update what is left to buy. Checkmarks stay with this kitchen.</p>
+        <div><h1>Grocery list</h1>
+        <p>See what’s left to buy for your saved week.</p>
         <div className="section-jumps"><button type="button" onClick={() => setSection('plan')}>← Weekly Plan</button><button type="button" onClick={() => setSection('pantry')}>Manage Pantry</button></div></div>
         <WeekNavigation weekStart={weekStart} onChange={setWeekStart}/>
       </section>

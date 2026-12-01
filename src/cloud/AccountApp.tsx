@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import './account.css'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { ActionMenu } from '../components/ActionMenu'
+import { HouseholdTransfer } from '../components/HouseholdTransfer'
 import { exportHousehold } from '../domain/householdTransfer'
 import { activateAccountStorage, CloudStorage, type CloudStatus } from './storage'
 import { backendFor, hasRecipeLabAccess, listHouseholds, loadSupabaseClient, signInRedirect, type Household } from './supabase'
@@ -125,29 +127,34 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
   </main>
 
   const { storage, household } = workspace
+  const needsAttention = status === 'error' || status === 'conflict'
   const statusText = {
-    saved: 'Account data up to date.',
-    saving: 'Saving to Supabase…',
-    error: 'Changes are still in this tab. Retry or download a recovery backup.',
-    conflict: 'Another device changed this data. Download your pending changes before reloading cloud data.',
+    saved: 'Synced',
+    saving: 'Saving…',
+    error: 'Your changes are still in this tab. Retry saving or download a recovery backup.',
+    conflict: 'Another device changed this data. Back up your pending changes before loading the cloud version.',
   }[status]
-  return <>
-    <section className="account-bar" aria-label="Recipe Lab account">
-      <div><strong>{household.name}</strong><small>{email}</small></div>
-      <span role="status">{statusText}</span>
-      <details>
-        <summary>Account</summary>
-        <div className="cycle-fields">
-          <button type="button" disabled={busy} onClick={() => void perform(async () => {
-            await storage.reload()
-            setAppVersion((value) => value + 1)
-          })}>Refresh from Supabase</button>
-          <button type="button" disabled={busy} onClick={() => void perform(async () => {
-            await storage.flush()
-            await signOut()
-          })}>Sign out</button>
-        </div>
-      </details>
+  const account = <div className="header-account">
+    <span className={`sync-status ${needsAttention ? 'needs-attention' : ''}`} role="status">
+      {needsAttention ? 'Sync issue' : statusText}
+    </span>
+    <ActionMenu label="Account" className="account-menu">
+      <div className="account-identity"><strong>{household.name}</strong><small>{email}</small></div>
+      <HouseholdTransfer/>
+      <button type="button" disabled={busy} onClick={() => void perform(async () => {
+        await storage.reload()
+        setAppVersion((value) => value + 1)
+      })}>Refresh account data</button>
+      <button type="button" disabled={busy} onClick={() => void perform(async () => {
+        await storage.flush()
+        await signOut()
+      })}>Sign out</button>
+      {busy ? <small role="status">Working…</small> : null}
+    </ActionMenu>
+  </div>
+  const accountNotice = needsAttention || message ? (
+    <section className="account-notice" aria-label="Account sync">
+      {needsAttention ? <p role="alert"><strong>{status === 'conflict' ? 'Sync conflict' : 'Changes couldn’t sync'}</strong> {statusText}</p> : null}
       {status === 'error' || status === 'conflict' ? <div className="section-jumps">
         {status === 'error' ? <button type="button" disabled={busy} onClick={() => void perform(() => storage.flush())}>Retry save</button> : null}
         <button type="button" onClick={() => { download(exportHousehold(storage, new Date().toISOString()), 'recipe-lab-pending-changes.json'); setBackupDownloaded(true) }}>Download recovery backup</button>
@@ -157,10 +164,12 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
           setBackupDownloaded(false)
         })}>Use cloud version</button>
       </div> : null}
-      {message ? <p role="status">{message}</p> : null}
+      {message ? <p role="alert">{message}</p> : null}
     </section>
-    <Suspense fallback={<p role="status">Opening My Recipes…</p>}><App key={appVersion}/></Suspense>
-  </>
+  ) : null
+  return <Suspense fallback={<p role="status">Opening My Recipes…</p>}>
+    <App key={appVersion} account={account} accountNotice={accountNotice}/>
+  </Suspense>
 }
 
 function ConnectedApp({ client }: { client: SupabaseClient }) {
