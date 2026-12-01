@@ -9,8 +9,8 @@
     "nodeLimit": 20000,
     "routeLimit": 2000,
     "routeLimitReached": false,
-    "enumeratedRouteCount": 1538,
-    "eligibleRouteCount": 1498,
+    "enumeratedRouteCount": 1487,
+    "eligibleRouteCount": 1447,
     "completeSolutionsEvaluated": 25,
     "completeSolutionLimit": 25,
     "backtrackCount": 26,
@@ -5563,15 +5563,6 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-fresh-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000001",
-      "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-banana-muffins-prep-2027-01-31t17-00-00-000z-x-0-5",
       "recipeId": "30000000-0000-4000-8000-000000000001",
       "recipeRevisionId": "revision-g3a-synthetic-banana-muffins-v1",
@@ -5653,15 +5644,6 @@
       "reason": "slot-already-covered"
     },
     {
-      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-fresh-x-1",
-      "recipeId": "30000000-0000-4000-8000-000000000002",
-      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
-      "mealRequirementIds": [
-        "meal-requirement-2027-02-01-breakfast"
-      ],
-      "reason": "slot-already-covered"
-    },
-    {
       "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-01-31t17-00-00-000z-x-0-5",
       "recipeId": "30000000-0000-4000-8000-000000000002",
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
@@ -5721,6 +5703,26 @@
       "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
       "mealRequirementIds": [
         "meal-requirement-2027-02-01-breakfast"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-breakfast-synthetic-tofu-scramble-prep-2027-02-01t15-40-00-000z-x-1",
+      "recipeId": "30000000-0000-4000-8000-000000000002",
+      "recipeRevisionId": "revision-g3a-synthetic-tofu-scramble-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-breakfast"
+      ],
+      "reason": "slot-already-covered"
+    },
+    {
+      "routeId": "route-meal-requirement-2027-02-01-dinner-meal-requirement-2027-02-02-lunch-meal-requirement-2027-02-03-lunch-synthetic-beef-cabbage-leftovers-x-1-5",
+      "recipeId": "30000000-0000-4000-8000-000000000006",
+      "recipeRevisionId": "revision-g3a-synthetic-beef-cabbage-v1",
+      "mealRequirementIds": [
+        "meal-requirement-2027-02-01-dinner",
+        "meal-requirement-2027-02-02-lunch",
+        "meal-requirement-2027-02-03-lunch"
       ],
       "reason": "slot-already-covered"
     }
