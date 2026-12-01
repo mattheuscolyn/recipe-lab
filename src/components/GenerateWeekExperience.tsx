@@ -691,6 +691,7 @@ export function GenerateWeekExperience({
                 ? "Best plan found within the search limit."
                 : "Plan search finished."}
             </p>
+            {draft.score.plannedRemainder > 1e-9 && <p>Some cooked food is unallocated. See the prep checklist for batch amounts and handling.</p>}
             {costs?.priced ? <p>Estimated priced-items checkout ${costs.checkout.toFixed(2)} after pantry · {costs.unpriced} unpriced or unresolved{!costs.unpriced && draft.status === "complete" && plannedPortions ? ` · $${(costs.checkout / plannedPortions).toFixed(2)} per portion` : ""}.</p> : costs?.unpriced ? <p>No usable prices for this draft. {costs.unpriced} grocery lines need pricing or quantity review.</p> : null}
             {costs?.priced ? <p>From observed prices: ${costs.checkoutBySource.observed.toFixed(2)} · From sample estimates: ${costs.checkoutBySource.sample.toFixed(2)}{costs.checkoutBySource.imported ? ` · Other recorded prices: $${costs.checkoutBySource.imported.toFixed(2)}` : ""}.</p> : null}
             <p>{draft.groceryDemand.lines.filter((line) => line.pantry.applied > 0).length} grocery lines use pantry stock · {recentBatches} selections repeat a recipe from the last {visibleResult?.request.recentLookbackDays ?? 28} days.</p>
