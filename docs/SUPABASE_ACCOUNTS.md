@@ -2,20 +2,29 @@
 
 [Recipe Lab](https://mattheuscolyn.github.io/recipe-lab/) uses its dedicated Supabase project `mbxlqusmsysieabqmzye`. The deployed application starts at sign-in. The browser requests an authorization check before reading or opening a kitchen. Auth stores its session in the browser. Recipes, notes, pantry, saved weeks and photo metadata are kept in Supabase. An empty account opens My Recipes with Add recipe.
 
-## Provision the first owner
+## Provision approved accounts
 
-Reserve the owner's chosen email in the dedicated project's SQL Editor. Substitute the email there rather than committing it to the repository.
+Reserve approved email addresses in the dedicated project's SQL Editor. Keep actual addresses in Supabase, not in this public repository. Multiple addresses can be pending simultaneously. Each recipient must individually verify their email; approval is then bound to that verified Supabase Auth user UUID. For example:
 
 ```sql
 insert into recipe_lab_private.owner_enrollment (email)
-select lower(btrim('OWNER_EMAIL'))
-where not exists (select 1 from recipe_lab_private.approved_accounts)
-on conflict (singleton) do update set email = excluded.email;
+values (lower(btrim('FIRST_APPROVED_EMAIL'))),
+       (lower(btrim('SECOND_APPROVED_EMAIL')))
+on conflict (email) do nothing;
 ```
 
-Open the deployed site on the device that will open the email, request a sign-in link and follow it. Supabase's confirmation binds the one-time reservation to the verified Auth user UUID and consumes the reservation. The signup trigger rejects other addresses and anonymous signups. Keep Email enabled. Use custom SMTP if Supabase's built-in email delivery cannot reach the reserved account. Keep the production Site URL and allowed redirect set to `https://mattheuscolyn.github.io/recipe-lab/`.
+From the [deployed site](https://mattheuscolyn.github.io/recipe-lab/), each person requests a sign-in link and opens it to verify. The confirmation trigger consumes only that person's reservation and adds their UUID to `approved_accounts`. The signup trigger rejects unreserved addresses and anonymous signups, even after other members are approved.
 
-Check provisioning in SQL Editor with `select count(*) from recipe_lab_private.approved_accounts;`. The expected result is one. For future additions, a project administrator can reserve an address temporarily, let the person verify it, then add that confirmed user's UUID to `recipe_lab_private.approved_accounts` and clear the reservation. Existing confirmed accounts can be approved by inserting their verified UUID directly. Invitations are disabled.
+Keep **Email** enabled in Supabase Authentication. If the default email service cannot deliver links, configure custom SMTP. Keep the Site URL and allowed redirect set to `https://mattheuscolyn.github.io/recipe-lab/`.
+
+After each verification, check status in the Supabase SQL Editor:
+
+```sql
+select count(*) as approved_count from recipe_lab_private.approved_accounts;
+select email as awaiting_verification from recipe_lab_private.owner_enrollment order by email;
+```
+
+Each newly approved account starts with a separate personal kitchen. Household invitations and sharing are disabled for now, so two approved accounts do **not** automatically share a pantry or plan. An administrator can reserve additional addresses using the same SQL, or approve an already verified existing Auth user by their confirmed UUID.
 
 ## Recipes and photos
 
