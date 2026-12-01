@@ -25,6 +25,7 @@ export type GenerateWeekPreviewConfiguration = {
   recentMeals?: PlanningRequest['recentMeals']
   recentLookbackDays?: number
   historyAsOf?: string
+  earliestCookingStart?: string
   prices?: LocalPrice[]
   lunchDays?: number[]
   dinnerDays?: number[]
@@ -113,6 +114,11 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
     const recipe = lockedRecipeId ? recipeById.get(lockedRecipeId) : null
     return recipe ? [{ mealRequirementId: requirement.mealRequirementId, recipeId: recipe.identity.recipeId, recipeRevisionId: recipe.identity.revisionId }] : []
   })
+  const earliestCookingStart = configuration.earliestCookingStart
+  const availableCookingWindows = earliestCookingStart
+    ? cookingWindows.filter(({ end }) => end > earliestCookingStart)
+        .map((window) => ({ ...window, start: window.start < earliestCookingStart ? earliestCookingStart : window.start }))
+    : cookingWindows
   return planningRequestSchema.parse({
     requestId: `planning-request-${configuration.mode}-${configuration.weekStart}`,
     horizon: { start: dates[0], end: dates[6] },
@@ -124,7 +130,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
     recentLookbackDays: configuration.recentLookbackDays,
     historyAsOf: configuration.historyAsOf,
     prices: configuration.prices,
-    cookingWindows,
+    cookingWindows: availableCookingWindows,
     serviceAssessments: configuration.personalAssessments ?? [],
     practicalPrep: configuration.mode === 'real' ? true : undefined,
     costPriority: configuration.costPriority,
