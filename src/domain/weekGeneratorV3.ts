@@ -418,8 +418,7 @@ function routeOrderingScore(request: PlanningRequest, route: RealizedRoute, stat
 
 function requirementOrder(request: PlanningRequest) {
   const rank = { dinner: 0, breakfast: 1, lunch: 2 }
-  const initialPrep = request.practicalPrep && request.cookingWindows.some(({ cookingWindowId }) => cookingWindowId === 'cooking-window-initial-prep')
-  const firstLunch = initialPrep ? request.mealRequirements.filter(({ status, meal }) => status !== 'skipped' && meal === 'lunch').sort((a, b) => a.date.localeCompare(b.date))[0] : null
+  const firstLunch = request.practicalPrep ? request.mealRequirements.filter(({ status, meal }) => status !== 'skipped' && meal === 'lunch').sort((a, b) => a.date.localeCompare(b.date))[0] : null
   return request.mealRequirements.filter(({ status }) => status !== 'skipped').sort((left, right) => Number(right.lock.locked) - Number(left.lock.locked)
     || Number(right === firstLunch) - Number(left === firstLunch) || rank[left.meal] - rank[right.meal] || left.date.localeCompare(right.date) || left.mealRequirementId.localeCompare(right.mealRequirementId))
 }
