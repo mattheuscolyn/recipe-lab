@@ -228,13 +228,6 @@
 .household-transfer { overflow-wrap: anywhere; }
 .household-transfer ul { margin: 0.5rem 0; padding-inline-start: 1.25rem; }
 
-.account-bar { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.65rem 1rem; padding: 0.65rem clamp(1rem, 4vw, 3rem); background: #edf1e7; }
-.account-bar > div > small { display: block; }
-.account-bar details { min-width: min(100%, 230px); }
-.account-bar input, .account-bar select { width: 100%; }
-.account-bar p { width: 100%; margin: 0; }
-.account-entry { max-width: 44rem; padding-block: 2rem; }
-
 .recipe-photo { display: inline-flex; flex-direction: column; align-items: start; gap: .2rem; }
 .recipe-thumbnail { display: block; width: 3rem; height: 3rem; border-radius: .55rem; object-fit: cover; }
 .recipe-photo-placeholder { display: grid; place-items: center; background: #eae9dd; }

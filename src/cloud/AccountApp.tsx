@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import './account.css'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { exportHousehold } from '../domain/householdTransfer'
 import { activateAccountStorage, CloudStorage, type CloudStatus } from './storage'
@@ -23,23 +24,29 @@ function SignIn({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState(() => new URLSearchParams(window.location.search).get('error_description') ?? '')
   const [busy, setBusy] = useState(false)
+  const [linkRequested, setLinkRequested] = useState(false)
   const signIn = async () => {
     setBusy(true)
+    setLinkRequested(false)
     try {
       const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: signInRedirect() } })
       if (error) throw error
+      setLinkRequested(true)
       setMessage('Check your email for the sign-in link.')
     } catch { setMessage('We could not send a sign-in link. Check that this is your approved email and try again.') }
     finally { setBusy(false) }
   }
-  return <main className="content-page account-entry">
+  return <main className="account-entry">
     <h1>Sign in to Recipe Lab</h1>
     <p>Keep your recipes, pantry, and saved weeks available on your phone and computer.</p>
-    <form className="cycle-fields" onSubmit={(event) => { event.preventDefault(); void signIn() }}>
+    <form className="account-form" onSubmit={(event) => { event.preventDefault(); void signIn() }}>
       <label>Email address <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)}/></label>
-      <button type="submit" className="primary" disabled={busy}>Email me a sign-in link</button>
+      <button type="submit" className="account-submit" disabled={busy}>Email me a sign-in link</button>
     </form>
-    <p role="status">{message}</p>
+    <div role="status" className="account-feedback">
+      {message ? <p>{message}</p> : null}
+      {linkRequested ? <p>Open the link in the browser where you requested it. Check Spam if the email hasn’t arrived.</p> : null}
+    </div>
   </main>
 }
 
@@ -108,7 +115,7 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
     if (error) throw error
   }
 
-  if (!workspace) return <main className="content-page account-entry">
+  if (!workspace) return <main className="account-entry">
     <h1>{denied ? 'Access denied' : 'Your Recipe Lab account'}</h1>
     {denied ? <p>This kitchen is available to approved accounts. Sign out to try a different account.</p> :
       loadingError ? <><p role="alert">{loadingError}</p><button type="button" onClick={() => { setLoadingError(''); setAttempt(attempt + 1) }}>Retry loading</button></> :
@@ -166,7 +173,7 @@ function ConnectedApp({ client }: { client: SupabaseClient }) {
     void client.auth.getSession().then(({ error }) => { if (error) setError(error.message) })
     return () => subscription.unsubscribe()
   }, [client])
-  if (session === undefined) return <main className="content-page account-entry"><p role="status">{error || 'Checking your session…'}</p></main>
+  if (session === undefined) return <main className="account-entry"><p role="status">{error || 'Checking your session…'}</p></main>
   return session ? <SignedIn key={session.user.id} client={client} actor={session.user.id} email={session.user.email ?? 'Signed in'}/> : <SignIn client={client}/>
 }
 
@@ -178,7 +185,7 @@ export function AccountApp() {
     void loadSupabaseClient().then((value) => { if (active) setClient(value) }).catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [])
-  return client ? <ConnectedApp client={client}/> : <main className="content-page account-entry">
+  return client ? <ConnectedApp client={client}/> : <main className="account-entry">
     <h1>Recipe Lab</h1>
     <p role="status">{error ? 'Sign-in is temporarily unavailable. Reload to try again.' : 'Loading sign-in…'}</p>
   </main>
