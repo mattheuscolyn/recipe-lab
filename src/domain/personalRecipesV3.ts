@@ -44,6 +44,7 @@ export const personalRecipeInputSchema = z
           amount: z.number().positive().finite().nullable(),
           unit: unitCodeSchema,
           optional: z.boolean(),
+          preparation: z.string().trim().min(1).max(160).nullable().optional(),
           originalText: z.string().trim().min(1).max(300).nullable().optional(),
         }),
       )
@@ -260,7 +261,7 @@ export function buildPersonalRecipeRevision(
       nonQuantified: item.amount === null ? ("as-needed" as const) : null,
       canonicalIngredientId: item.ingredientId,
       variantId: item.variantId,
-      preparation: null,
+      preparation: item.preparation ?? null,
       optional: item.optional,
       confidence: "reviewed" as const,
       reviewNote: null,

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient, type PackageOffer } from './catalog'
 import { calculatePackagePurchase } from './grocery'
 import type { BatchGroceryDemand } from './planningGroceryV3'
-import { convertQuantity } from './units'
+import { convertQuantity, ingredientForVariant } from './units'
 
 export const priceUnitSchema = z.enum([...unitCodeSchema.options, 'package', 'bag', 'bunch', 'jar', 'bottle', 'box'])
 const priceYieldSchema = z.object({
@@ -151,7 +151,8 @@ export function priceUsableQuantity(price: LocalPrice, ingredient: CanonicalIngr
   const unit = unitCodeSchema.safeParse(price.unit).data
   const quantity = price.usableYield ?? (unit ? { amount: price.amount, unit } : null)
   if (!quantity) return null
-  try { return convertQuantity(quantity, ingredient.baseUnit, ingredient) } catch { return null }
+  const basis = ingredientForVariant(ingredient, price.variantId)
+  try { return convertQuantity(quantity, basis.baseUnit, basis) } catch { return null }
 }
 
 export function preferredPrice(options: PriceOption[], ingredient: CanonicalIngredient, variantId: string) {

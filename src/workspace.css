@@ -471,3 +471,6 @@
   .ingredient-variant-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ingredient-variant-fields button { justify-self: start; }
 }
+
+.app-shell .ingredient-browse-control { width: fit-content; }
+.app-shell .personal-ingredient-row > label:has(input[aria-label$="preparation"]) { grid-column: 1 / -1; }

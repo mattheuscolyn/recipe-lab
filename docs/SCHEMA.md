@@ -37,3 +37,7 @@ The workspace record `recipe-lab.local-prices.v1` stays an array. Its original p
 Unknown fields and imported reference observations survive edits and backups. Observations without an active ingredient/variant price mapping remain in the reference list. Existing imported quantities used as recipe equivalents are kept alongside purchased sizes when the supplied product name gives an explicit size and the original conversion note documents the equivalence. Checkout rounds up to whole packages, while proportional cost uses the quantity needed after pantry deductions.
 
 Both records use the existing account-scoped compare-before-write RPC. No database migration or new storage key is required.
+
+### Normalized forms and historical definitions
+
+Ingredients can be retired from new edits and browsing while their IDs remain available to saved recipe and plan snapshots. A variant can supply a recipe unit when that form uses a different measurement basis. For example, fresh garlic measured in teaspoons and fresh garlic measured in cloves share a canonical ingredient but retain separate totals until a conversion is supported. Quantity, preparation, publisher wording, and package evidence remain recipe or price facts. Normalization applies explicit ID mappings in new recipe revisions and leaves old revisions intact.

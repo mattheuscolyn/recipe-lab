@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient, type UnitCode } from './catalog'
 import type { RecipeV3 } from './recipeV3'
 import type { Batch } from './planningV3'
-import { convertQuantity } from './units'
+import { convertQuantity, ingredientForVariant } from './units'
 
 const availabilityId = z.string().regex(/^availability-[a-z0-9-]+$/)
 export const pantryAvailabilitySchema = z.object({
@@ -117,8 +117,9 @@ export function buildBatchGroceryDemand(input: {
       if (selection?.selection === 'alternative' && !alternative) throw new Error(`Unknown alternative ${selection.alternativeId} for ${requirement.requirementId}`)
       const canonicalIngredientId = alternative?.canonicalIngredientId ?? requirement.canonicalIngredientId
       const variantId = alternative?.variantId ?? requirement.variantId
-      const ingredient = ingredients.get(canonicalIngredientId)
-      if (!ingredient) throw new Error(`Unknown ingredient ${canonicalIngredientId}`)
+      const definition = ingredients.get(canonicalIngredientId)
+      if (!definition) throw new Error(`Unknown ingredient ${canonicalIngredientId}`)
+      const ingredient = ingredientForVariant(definition, variantId)
       const variant = ingredient.variants.find(({ id }) => id === variantId)
       if (!variant) throw new Error(`Unknown variant ${requirement.variantId} for ${ingredient.id}`)
       const key = `${ingredient.id}:${variant.id}`

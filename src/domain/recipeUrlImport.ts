@@ -1,7 +1,8 @@
+import { isSelectableIngredient, splitIngredientPreparation } from './ingredientNames'
 import { z } from 'zod'
 import type { CanonicalIngredient } from './catalog'
 import { normalizedName, parseIngredientLine } from './ingredientLine.mjs'
-import { convertQuantity } from './units'
+import { convertQuantity, ingredientForVariant } from './units'
 
 const knownPublishers = new Set(['www.canada.ca', 'canada.ca', 'en.wikibooks.org'])
 export const sourceNutritionFields = {
@@ -78,17 +79,26 @@ export function parseRecipeSource(raw: string, ingredients: CanonicalIngredient[
   if (!node) throw new Error('No readable Recipe structured data was found. Keep the source link and fill the editor manually.')
   const lines = Array.isArray(node.recipeIngredient) ? node.recipeIngredient.slice(0, 100).map((line) => text(line, 300)).filter(Boolean) : []
   const amountChoices = lines.map((originalText) => {
-    const parsed = parseIngredientLine(originalText)
-    const match = ingredients.filter((ingredient) => [ingredient.displayName, ...ingredient.aliases, ...ingredient.variants.map(({ label }) => label)].some((name) => normalizedName(name) === normalizedName(parsed.name)))
+    const parsed = parseIngredientLine(originalText.replace(/^[-–—•]\s+/, ''))
+    const { name, preparation } = splitIngredientPreparation(parsed.name)
+    const normalized = normalizedName(name)
+    const match = ingredients.filter(isSelectableIngredient).filter((ingredient) =>
+      [ingredient.displayName, ...ingredient.aliases, ...ingredient.variants.flatMap(({ label }) => [label, `${label} ${ingredient.displayName}`])].some((entry) => normalizedName(entry) === normalized))
     const ingredient = match.length === 1 ? match[0] : undefined
-    const exact = ingredient?.variants.filter(({ label }) => normalizedName(label) === normalizedName(parsed.name))
-    const variant = exact?.length === 1 ? exact[0] : ingredient?.variants.length === 1 ? ingredient.variants[0] : undefined
-    const unit = parsed.quantity?.unit ?? ingredient?.baseUnit ?? 'item'
-    let amount = parsed.quantity && !parsed.quantity.approximate ? parsed.quantity.amount : null
-    if (amount !== null && ingredient) {
-      try { convertQuantity({ amount, unit }, ingredient.baseUnit, ingredient) } catch { amount = null }
+    const compatible = ingredient?.variants.filter((variant) => {
+      if (!parsed.quantity) return true
+      const basis = ingredientForVariant(ingredient, variant.id)
+      try { convertQuantity(parsed.quantity, basis.baseUnit, basis); return true } catch { return false }
+    }) ?? []
+    const exact = compatible.filter(({ label }) => normalizedName(label) === normalized || normalizedName(`${label} ${ingredient?.displayName}`) === normalized)
+    const variant = exact.length === 1 ? exact[0] : compatible.length === 1 ? compatible[0] : undefined
+    const basis = ingredient && variant ? ingredientForVariant(ingredient, variant.id) : undefined
+    return {
+      ingredientId: basis?.id ?? '', variantId: variant?.id ?? '',
+      amount: parsed.quantity && !parsed.quantity.approximate && (!ingredient || compatible.length > 0) ? parsed.quantity.amount : null,
+      unit: parsed.quantity?.unit ?? basis?.baseUnit ?? 'item', optional: parsed.optional,
+      originalText, ingredientName: name, preparation,
     }
-    return { ingredientId: variant ? ingredient!.id : '', variantId: variant?.id ?? '', amount, unit, optional: parsed.optional, originalText, ingredientName: parsed.name }
   })
   const reported = object(node.nutrition)
   const nutrition: SourceNutrition = {}

@@ -124,7 +124,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
       <CuratedLibrary/>
     </main> : null}
     {section === 'plan' ? <V3PlannerPreview current={current} pantryLots={pantry} operations={operations} onOperations={updateOperations} weekStart={weekStart} onWeekChange={setWeekStart} onGrocery={() => setSection('grocery')} onManageRecipes={() => setSection('library')}/> : null}
-    {section === 'ingredients' && <IngredientsPage/>}
+    {section === 'ingredients' && <IngredientsPage pantry={pantry}/>}
     {section === 'pantry' ? <main className="content-page pantry-page">
       <div className="page-heading">
         <div><h1>Pantry</h1><p>Track what you have and what to use soon.</p></div>

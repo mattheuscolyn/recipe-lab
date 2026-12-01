@@ -1,3 +1,5 @@
+import { isSelectableIngredient, suspiciousIngredientName } from '../domain/ingredientNames'
+import { convertQuantity, ingredientForVariant } from '../domain/units'
 import { ActionMenu } from './ActionMenu';
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { readRecipePhoto, saveRecipePhoto, uploadRecipePhoto } from '../cloud/recipePhotos';
@@ -43,6 +45,7 @@ type Row = {
   unit: UnitCode;
   optional: boolean;
   originalText: string | null;
+  preparation?: string | null;
 };
 const newRow = (): Row => ({
   ingredientId: "",
@@ -114,11 +117,9 @@ export function PersonalRecipeForm({
     );
   const chooseIngredient = (index: number, ingredientId: string) => {
     const ingredient = ingredientCatalog.find(({ id }) => id === ingredientId)!;
-    updateRow(index, {
-      ingredientId,
-      variantId: ingredient.variants[0].id,
-      unit: ingredient.baseUnit,
-    });
+    const current = ingredients[index];
+    const variant = ingredient.variants.find(({ id }) => ingredientForVariant(ingredient, id).baseUnit === current.unit) ?? ingredient.variants[0];
+    updateRow(index, { ingredientId, variantId: variant.id, unit: current.originalText ? current.unit : ingredientForVariant(ingredient, variant.id).baseUnit });
   };
   const reset = () => {
     sourceAttempt.current += 1;
@@ -206,6 +207,14 @@ export function PersonalRecipeForm({
           recipe.identity.revisionId === existing.activeRevisionId,
       )?.input;
       if (activeMinutes === null) throw new Error("Enter your hands-on time after reviewing the source.");
+      ingredients.forEach((row, index) => {
+        if (row.amount === null) return;
+        const ingredient = ingredientCatalog.find(({ id }) => id === row.ingredientId);
+        if (!ingredient) return;
+        const basis = ingredientForVariant(ingredient, row.variantId);
+        try { convertQuantity({ amount: row.amount, unit: row.unit }, basis.baseUnit, basis); }
+        catch { throw new Error(`Ingredient ${index + 1}: choose a form compatible with ${row.unit}, or leave the amount unresolved.`); }
+      });
       const personalRecipeId = editingId ?? crypto.randomUUID();
       const referenceUrl = sourceUrl.trim() ? recipeSourceUrl(sourceUrl.trim()).href : null;
       const existingPhoto = readRecipePhoto(personalRecipeId, storage);
@@ -619,10 +628,10 @@ export function PersonalRecipeForm({
             ({ id }) => id === row.ingredientId,
           );
           const query = ingredientQueries[index]?.trim().toLowerCase() ?? "";
-          const matches = ingredientCatalog.filter(
+          const matches = ingredientCatalog.filter(isSelectableIngredient).filter(
             (item) =>
               !query ||
-              item.displayName.toLowerCase().includes(query) ||
+              [item.displayName, ...item.aliases].some((name) => name.toLowerCase().includes(query)) ||
               item.variants.some(({ label }) =>
                 label.toLowerCase().includes(query),
               ),
@@ -691,6 +700,10 @@ export function PersonalRecipeForm({
                 </select>
               </label>
               <label>
+                Preparation (optional)
+                <input aria-label={`Ingredient ${index + 1} preparation`} value={row.preparation ?? ''} onChange={(event) => updateRow(index, { preparation: event.target.value || null })} maxLength={160}/>
+              </label>
+              <label>
                 Amount <span>blank = unresolved</span>
                 <input
                   aria-label={`Ingredient ${index + 1} amount`}
@@ -745,7 +758,8 @@ export function PersonalRecipeForm({
               >
                 Remove
               </button>
-              {query && (!ingredient || matches.length === 0) ? (
+              {query && !ingredient && !matches.length && suspiciousIngredientName(query) ? <small>Search using the ingredient name alone. Keep the original wording and enter the amount and preparation separately.</small> : null}
+              {query && !suspiciousIngredientName(query) && (!ingredient || matches.length === 0) ? (
                 <small>
                   No matching ingredient.{" "}
                   <button
