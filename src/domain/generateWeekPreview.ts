@@ -1,8 +1,4 @@
-import { recipeApprovalManifestV3 } from '../data/recipeApprovalManifestV3'
-import { reviewedRecipeCatalogV3, reviewedRecipeServiceAssessments } from '../data/reviewedRecipeCatalogV3'
-import { g3aSyntheticRecipes, g3aSyntheticServiceAssessments } from './g3aWeekFixtures'
 import { planningRequestSchema, type PlanningRequest } from './generatorV3'
-import { applyRecipeApprovalManifest } from './recipeApprovalV3'
 import type { PantryAvailability } from './planningGroceryV3'
 import type { RecipeV3 } from './recipeV3'
 import type { LocalPrice } from './basketPricing'
@@ -69,19 +65,8 @@ const mealTime: Record<MealKind, string> = { breakfast: '08:00', lunch: '12:00',
 const keyFor = (date: string, meal: MealKind) => `${date}-${meal}`
 
 export function previewCatalog(mode: GenerateWeekMode, personalRecipes: RecipeV3[] = []) {
-  if (mode === 'demo') return { recipes: g3aSyntheticRecipes, assessments: g3aSyntheticServiceAssessments, label: 'Synthetic demo recipes', productionEligibleCount: 0, personalEligibleCount: 0 }
-  const applied = applyRecipeApprovalManifest(reviewedRecipeCatalogV3, recipeApprovalManifestV3)
-  const productionRecipes = applied.activeRecipes.filter(({ review, source }) => review.readiness.recommendationReady && source.rights.factualMetadataUse === 'approved')
-  const eligiblePersonalRecipes = personalRecipes.filter(({ review }) => review.readiness.recommendationReady)
-  const recipes = eligiblePersonalRecipes
-  const revisionKeys = new Set(recipes.map(({ identity }) => `${identity.recipeId}:${identity.revisionId}`))
-  return {
-    recipes,
-    assessments: reviewedRecipeServiceAssessments.filter((assessment) => revisionKeys.has(`${assessment.recipeId}:${assessment.recipeRevisionId}`)),
-    label: 'Your curated planning collection',
-    productionEligibleCount: productionRecipes.length,
-    personalEligibleCount: eligiblePersonalRecipes.length,
-  }
+  const recipes = personalRecipes.filter(({ review }) => review.readiness.recommendationReady)
+  return { recipes, label: mode === 'demo' ? 'Fixture planning collection' : 'Your planning collection', personalEligibleCount: recipes.length }
 }
 
 export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPreviewConfiguration): PlanningRequest {
@@ -140,7 +125,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
     historyAsOf: configuration.historyAsOf,
     prices: configuration.prices,
     cookingWindows,
-    serviceAssessments: [...catalog.assessments, ...(configuration.mode === 'real' ? configuration.personalAssessments ?? [] : [])],
+    serviceAssessments: configuration.personalAssessments ?? [],
     practicalPrep: configuration.mode === 'real' ? true : undefined,
     costPriority: configuration.costPriority,
     hardConstraints: { avoidedRecipeIds: configuration.avoidedRecipeIds, avoidedIngredientIds: [] },

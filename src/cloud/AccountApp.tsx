@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
-import App from '../App'
-import { exportHousehold, reviewHouseholdImport } from '../domain/householdTransfer'
-import { activateAccountStorage, browserStorage, CloudStorage, migrationReceiptKey, sharedRatingsKey, type CloudStatus } from './storage'
-import { backendFor, cloudConfigurationError, listHouseholds, signInRedirect, supabase, type Household } from './supabase'
+import { exportHousehold } from '../domain/householdTransfer'
+import { activateAccountStorage, CloudStorage, type CloudStatus } from './storage'
+import { backendFor, hasRecipeLabAccess, listHouseholds, loadSupabaseClient, signInRedirect, type Household } from './supabase'
+
+const App = lazy(() => import('../App'))
 
 function description(error: unknown) {
   return error && typeof error === 'object' && 'message' in error ? String(error.message) : 'The account request could not be completed.'
@@ -22,56 +23,37 @@ function SignIn({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState(() => new URLSearchParams(window.location.search).get('error_description') ?? '')
   const [busy, setBusy] = useState(false)
-  const signIn = async (google: boolean) => {
+  const signIn = async () => {
     setBusy(true)
     try {
-      const { error } = google
-        ? await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: signInRedirect() } })
-        : await client.auth.signInWithOtp({ email, options: { emailRedirectTo: signInRedirect() } })
+      const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: signInRedirect() } })
       if (error) throw error
-      if (!google) setMessage('Check your email for the sign-in link.')
-    } catch (error) { setMessage(description(error)) }
+      setMessage('Check your email for the sign-in link.')
+    } catch { setMessage('We could not send a sign-in link. Check that this is your approved email and try again.') }
     finally { setBusy(false) }
   }
   return <main className="content-page account-entry">
     <h1>Sign in to Recipe Lab</h1>
     <p>Keep your recipes, pantry, and saved weeks available on your phone and computer.</p>
-    <button type="button" className="primary" disabled={busy} onClick={() => void signIn(true)}>Continue with Google</button>
-    <form className="cycle-fields" onSubmit={(event) => { event.preventDefault(); void signIn(false) }}>
+    <form className="cycle-fields" onSubmit={(event) => { event.preventDefault(); void signIn() }}>
       <label>Email address <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)}/></label>
-      <button type="submit" disabled={busy}>Email me a sign-in link</button>
+      <button type="submit" className="primary" disabled={busy}>Email me a sign-in link</button>
     </form>
     <p role="status">{message}</p>
   </main>
 }
 
-type Workspace = { storage: CloudStorage; household: Household; households: Household[]; importBackup: string | null }
-const lastHousehold = (user: string) => `recipe-lab.auth-workspace.${user}`
-const browserImportedBy = 'recipe-lab.auth-browser-import-owner.v1'
-
-function localBackup(storage: CloudStorage, actor: string): string | null {
-  if (storage.getItem(migrationReceiptKey)) return null
-  try {
-    const browser = browserStorage()
-    const owner = browser.getItem(browserImportedBy)
-    if (owner && owner !== actor) return null
-    const raw = exportHousehold(browser, new Date().toISOString())
-    return Object.keys(JSON.parse(raw).records).length ? raw : null
-  } catch { return null }
-}
+type Workspace = { storage: CloudStorage; household: Household }
 
 function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: string; email: string }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
-  const [scope, setScope] = useState(() => window.sessionStorage.getItem(lastHousehold(actor)))
   const [attempt, setAttempt] = useState(0)
   const [appVersion, setAppVersion] = useState(0)
   const [status, setStatus] = useState<CloudStatus>('saved')
   const [message, setMessage] = useState('')
   const [loadingError, setLoadingError] = useState('')
-  const [invitation, setInvitation] = useState('')
-  const [joinCode, setJoinCode] = useState('')
+  const [denied, setDenied] = useState(false)
   const [backupDownloaded, setBackupDownloaded] = useState(false)
-  const [skipImport, setSkipImport] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -79,29 +61,31 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
     let storage: CloudStorage | null = null
     const open = async () => {
       try {
-        const households = await listHouseholds(client)
-        const household = households.find(({ id }) => id === scope) ?? households.find(({ owner_id }) => owner_id === actor)
-        if (!household) throw new Error('The account workspace could not be opened.')
+        if (!await hasRecipeLabAccess(client)) {
+          if (!cancelled) setDenied(true)
+          return
+        }
+        const household = (await listHouseholds(client)).find(({ owner_id, is_personal }) => owner_id === actor && is_personal)
+        if (!household) throw new Error('Your private kitchen could not be opened.')
         const backend = backendFor(client, actor, household.id)
         const records = await backend.read()
         if (cancelled) return
         storage = new CloudStorage(records, backend, setStatus, { user: actor, household: household.id })
         activateAccountStorage(storage)
-        setWorkspace({ storage, household, households, importBackup: localBackup(storage, actor) })
-        setStatus('saved')
+        setWorkspace({ storage, household })
       } catch (error) {
-        if (!cancelled) setLoadingError(description(error))
+        if (!cancelled) {
+          if (error && typeof error === 'object' && 'code' in error && error.code === '42501') setDenied(true)
+          else setLoadingError(description(error))
+        }
       }
     }
     void open()
     return () => {
       cancelled = true
-      if (storage) {
-        storage.close()
-        activateAccountStorage(null)
-      }
+      if (storage) { storage.close(); activateAccountStorage(null) }
     }
-  }, [actor, attempt, client, scope])
+  }, [actor, attempt, client])
 
   useEffect(() => {
     if (!workspace) return
@@ -119,75 +103,41 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
     catch (error) { setMessage(description(error)) }
     finally { setBusy(false) }
   }
+  const signOut = async () => {
+    const { error } = await client.auth.signOut({ scope: 'local' })
+    if (error) throw error
+  }
 
   if (!workspace) return <main className="content-page account-entry">
-    <h1>Your Recipe Lab account</h1>
-    {loadingError ? <>
-      <p role="alert">{loadingError}</p>
-      <button type="button" onClick={() => { setLoadingError(''); setAttempt(attempt + 1) }}>Retry loading</button>
-      <button type="button" onClick={() => void client.auth.signOut({ scope: 'local' })}>Sign out</button>
-    </> : <p role="status">Loading your cloud kitchen…</p>}
+    <h1>{denied ? 'Access denied' : 'Your Recipe Lab account'}</h1>
+    {denied ? <p>This kitchen is available to approved accounts. Sign out to try a different account.</p> :
+      loadingError ? <><p role="alert">{loadingError}</p><button type="button" onClick={() => { setLoadingError(''); setAttempt(attempt + 1) }}>Retry loading</button></> :
+        <p role="status">Checking private kitchen access…</p>}
+    {denied || loadingError ? <button type="button" disabled={busy} onClick={() => void perform(signOut)}>Sign out</button> : null}
+    {message ? <p role="status">{message}</p> : null}
   </main>
 
-  const { storage, household, households, importBackup } = workspace
-  const switchHousehold = (id: string) => {
-    if (storage.hasPending()) throw new Error('Save or recover pending changes before switching kitchens.')
-    window.sessionStorage.setItem(lastHousehold(actor), id)
-    setWorkspace(null)
-    setInvitation('')
-    setScope(id)
-    setAttempt((value) => value + 1)
-    setSkipImport(false)
-    setBackupDownloaded(false)
-  }
-  const pendingImport = Boolean(importBackup && !skipImport)
-  const targetHasData = Array.from({ length: storage.length }, (_, index) => storage.key(index)).some((key) => key !== sharedRatingsKey)
+  const { storage, household } = workspace
   const statusText = {
     saved: 'Account data up to date.',
     saving: 'Saving to Supabase…',
     error: 'Changes are still in this tab. Retry or download a recovery backup.',
     conflict: 'Another device changed this data. Download your pending changes before reloading cloud data.',
   }[status]
-
   return <>
     <section className="account-bar" aria-label="Recipe Lab account">
-      <div><strong>{household.owner_id === actor ? household.name : 'Shared kitchen'}</strong><small>{email}</small></div>
+      <div><strong>{household.name}</strong><small>{email}</small></div>
       <span role="status">{statusText}</span>
       <details>
-        <summary>Account and sharing</summary>
+        <summary>Account</summary>
         <div className="cycle-fields">
-          <label>Kitchen <select value={household.id} disabled={busy} onChange={(event) => {
-            try { if (household.id !== event.target.value) switchHousehold(event.target.value) } catch (error) { setMessage(description(error)) }
-          }}>
-            {households.map((item) => <option key={item.id} value={item.id}>{item.owner_id === actor ? item.name : `Shared kitchen · ${item.id.slice(0, 6)}`}</option>)}
-          </select></label>
-          {household.owner_id === actor ? <button type="button" disabled={busy} onClick={() => void perform(async () => {
-            const { data, error } = await client.rpc('recipe_lab_invite', { household: household.id })
-            if (error) throw error
-            setInvitation(String(data))
-          })}>Create a household invitation</button> : null}
-          {invitation ? <label>One-time invitation code, expires in 24 hours <input readOnly value={invitation}/></label> : null}
-          <form className="cycle-fields" onSubmit={(event) => {
-            event.preventDefault()
-            void perform(async () => {
-              if (storage.hasPending()) throw new Error('Save or recover pending changes before joining a kitchen.')
-              const { data, error } = await client.rpc('recipe_lab_join', { invitation: joinCode.trim() })
-              if (error) throw error
-              setJoinCode('')
-              switchHousehold(String(data))
-            })
-          }}>
-            <label>Household invitation code <input value={joinCode} onChange={(event) => setJoinCode(event.target.value)} required/></label>
-            <button type="submit" disabled={busy}>Join kitchen</button>
-          </form>
           <button type="button" disabled={busy} onClick={() => void perform(async () => {
             await storage.reload()
             setAppVersion((value) => value + 1)
           })}>Refresh from Supabase</button>
           <button type="button" disabled={busy} onClick={() => void perform(async () => {
             await storage.flush()
-            const { error } = await client.auth.signOut({ scope: 'local' })
-            if (error) throw error
+            await signOut()
           })}>Sign out</button>
         </div>
       </details>
@@ -202,23 +152,7 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
       </div> : null}
       {message ? <p role="status">{message}</p> : null}
     </section>
-    {pendingImport ? <main className="content-page account-entry">
-      <h1>Bring your browser data to your account</h1>
-      <p>This browser has an older Recipe Lab library or plan. Import it only if it belongs to you and this is the kitchen where it should live.</p>
-      {targetHasData ? <p role="alert">This workspace already has cloud data. Download the browser copy for recovery. The import only initializes an empty workspace.</p> : null}
-      <div className="section-jumps">
-        <button type="button" onClick={() => { download(importBackup!, 'recipe-lab-before-cloud.json'); setBackupDownloaded(true) }}>Download browser backup</button>
-        <button type="button" className="primary" disabled={!backupDownloaded || busy || targetHasData} onClick={() => void perform(async () => {
-          const review = reviewHouseholdImport(storage, importBackup!)
-          await storage.importInitial({ ...review.backup.records, [migrationReceiptKey]: JSON.stringify({ importedAt: review.backup.exportedAt, householdId: household.id }) })
-          try { browserStorage().setItem(browserImportedBy, actor) } catch { /* cloud receipt still prevents a duplicate import */ }
-          setMessage('Browser data imported and reloaded from Supabase.')
-          setSkipImport(true)
-          setAppVersion((value) => value + 1)
-        })}>Import browser data</button>
-        <button type="button" disabled={busy} onClick={() => setSkipImport(true)}>Continue with cloud data</button>
-      </div>
-    </main> : <App key={`${household.id}:${appVersion}`}/>}
+    <Suspense fallback={<p role="status">Opening My Recipes…</p>}><App key={appVersion}/></Suspense>
   </>
 }
 
@@ -237,10 +171,15 @@ function ConnectedApp({ client }: { client: SupabaseClient }) {
 }
 
 export function AccountApp() {
-  if (cloudConfigurationError) return <main className="content-page account-entry"><h1>Account configuration needs attention</h1>
-    <p>Set the dedicated Supabase URL and publishable API key in the Pages build configuration.</p></main>
-  return supabase ? <ConnectedApp client={supabase}/> : <>
-    <div className="account-bar">Browser workspace · Cloud accounts are awaiting project setup.</div>
-    <App/>
-  </>
+  const [client, setClient] = useState<SupabaseClient | null>(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    let active = true
+    void loadSupabaseClient().then((value) => { if (active) setClient(value) }).catch(() => { if (active) setError(true) })
+    return () => { active = false }
+  }, [])
+  return client ? <ConnectedApp client={client}/> : <main className="content-page account-entry">
+    <h1>Recipe Lab</h1>
+    <p role="status">{error ? 'Sign-in is temporarily unavailable. Reload to try again.' : 'Loading sign-in…'}</p>
+  </main>
 }

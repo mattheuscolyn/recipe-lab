@@ -64,6 +64,6 @@ docs/MILESTONE_2A.md         Product behavior, storage choice, and QA notes
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development standards and [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the release gate.
 
-## Accounts and curated recipes
+## Private accounts
 
-Use **Library → My Recipes** to choose and review the recipes in your planning collection. For the dedicated Supabase project, sign-in configuration, browser migration, and household sharing, see the [account setup guide](docs/SUPABASE_ACCOUNTS.md).
+Recipe Lab starts at sign-in. **My Recipes** starts empty for a new account. Add the linked recipes and photos you want in your own planning collection. See the [account setup guide](docs/SUPABASE_ACCOUNTS.md) for first-owner enrollment and the dedicated Supabase project.

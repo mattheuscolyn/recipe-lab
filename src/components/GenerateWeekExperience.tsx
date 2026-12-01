@@ -1,13 +1,13 @@
+import { RecipeThumbnail } from './RecipeThumbnail';
 import { activeCloudAccount, appStorage, usingCloudStorage } from '../cloud/storage'
 import type { WeeklyOperations } from '../domain/weeklyOperations';
 import { useEffect, useMemo, useState } from "react";
-import { libraryIngredients as canonicalIngredients, libraryRecipes } from "../data/recipeLibrary";
+import { libraryIngredients as canonicalIngredients } from "../data/ingredientCatalog";
 import {
   buildGenerateWeekPreviewRequest,
   generateWeekConfigurationFingerprint,
   previewCatalog,
   shiftIsoDate,
-  type GenerateWeekMode,
   type HouseholdVote,
   type MealKind,
   type MealOverride,
@@ -90,7 +90,7 @@ export function GenerateWeekExperience({
   feedbackRevision?: number;
   actualMeals?: WeeklyOperations["eaten"];
 }) {
-  const [mode, setMode] = useState<GenerateWeekMode>("real");
+  const mode = "real" as const;
   const [settings] = useState(loadHouseholdSettings);
   const [includedMeals, setIncludedMeals] = useState<Record<MealKind, boolean>>(
     settings.includedMeals,
@@ -155,13 +155,12 @@ export function GenerateWeekExperience({
 
   const configuration = (
     nextOverrides = overrides,
-    nextMode: GenerateWeekMode = mode,
   ) => {
     const notes = notePlanningSignals(appStorage(), activeCloudAccount()?.user);
     return {
     weekStart,
     timeZone,
-    mode: nextMode,
+    mode,
     includedMeals,
     portions,
     sundayPrep,
@@ -198,14 +197,13 @@ export function GenerateWeekExperience({
   };
   const generate = (
     nextOverrides = overrides,
-    nextMode: GenerateWeekMode = mode,
     targetedMealId?: string,
   ) => {
     setGenerating(true);
     setError(null);
     window.setTimeout(async () => {
       try {
-        const nextConfiguration = configuration(nextOverrides, nextMode);
+        const nextConfiguration = configuration(nextOverrides);
         const request = buildGenerateWeekPreviewRequest(nextConfiguration);
         const draft = await generateWeekDraftAsync({
           request: targetedMealId && result ? pinOtherMealChoices(request, result.draft, targetedMealId) : request,
@@ -250,7 +248,7 @@ export function GenerateWeekExperience({
   ) => {
     const key = requirementKey(date, meal);
     const next = { ...overrides, [key]: { ...overrides[key], ...patch } };
-    if (regenerate) generate(next, mode, `meal-requirement-${key}`);
+    if (regenerate) generate(next, `meal-requirement-${key}`);
     else setOverrides(next);
   };
   const visibleResult =
@@ -274,13 +272,9 @@ export function GenerateWeekExperience({
   const recent = visibleResult ? recentRecipeIds(visibleResult.request) : new Set<string>();
   const recentBatches = draft?.selectedRoutes.filter(({ recipeId }) => recent.has(recipeId)).length ?? 0;
   const plannedPortions = draft?.meals.reduce((sum, meal) => sum + (meal.status === "planned" ? meal.requestedPortions : 0), 0) ?? 0;
-  const sourceCalories = new Map(libraryRecipes.flatMap((recipe) => {
-    const value = recipe.source.nutritionPerServing?.find((metric) => metric.name === "Calories" && metric.unit === "kcal");
-    return value ? [[recipe.id, value.amount] as const] : [];
-  }));
   const calories = draft?.meals.flatMap((meal) => {
     const recipe = recipeById.get(meal.recipeId ?? "");
-    const value = recipe?.nutrition.caloriesKcal.value ?? sourceCalories.get(meal.recipeId ?? "");
+    const value = recipe?.nutrition.caloriesKcal.value;
     const servings = recipe?.output.planningGuidance.sourceServingsPerMealPortion?.value;
     return value != null && servings && recipe?.nutrition.basis === "source-serving" ? [value * servings * meal.requestedPortions] : [];
   }) ?? [];
@@ -355,28 +349,6 @@ export function GenerateWeekExperience({
             uncertainties stay visible.
           </p>
         </div>
-        <details className="mode-picker">
-          <summary>
-            Planner recipe source:{" "}
-            {mode === "real" ? "My eligible recipes" : "Demo recipes"}
-          </summary>
-          <div className="mode-switch" aria-label="Recipe mode">
-            {(["real", "demo"] as const).map((value) => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={mode === value}
-                onClick={() => {
-                  setMode(value);
-                  setResult(null);
-                  setOverrides({});
-                }}
-              >
-                {value === "demo" ? "Try synthetic demo" : "Use my recipes"}
-              </button>
-            ))}
-          </div>
-        </details>
       </div>
 
       <button type="button" className="primary generate-primary-action" disabled={generating} onClick={() => generate()}>
@@ -385,14 +357,11 @@ export function GenerateWeekExperience({
       <div className={`mode-disclosure ${mode}`} role="status">
         <strong>{catalog.label}</strong>
         <span>
-          {mode === "demo"
-            ? "Clearly synthetic recipes demonstrate the real engine. They cannot be accepted as production recipes."
-            : `${catalog.personalEligibleCount} curated recipe${catalog.personalEligibleCount === 1 ? "" : "s"} available. Add recipes in My Recipes to build your planning collection.`}
+          {`${catalog.personalEligibleCount} curated recipe${catalog.personalEligibleCount === 1 ? "" : "s"} available. Add recipes in My Recipes to build your planning collection.`}
         </span>
       </div>
-      {mode === "real" ? (
-        <><HouseholdPrepReview recipes={personalRecipes} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
-        <PersonalRecipeForm
+      <HouseholdPrepReview recipes={personalRecipes} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
+      <PersonalRecipeForm
           library={personalLibrary}
           recoveryError={personalLoad.error}
           recoveryRaw={personalLoad.rawRecovery}
@@ -401,9 +370,8 @@ export function GenerateWeekExperience({
             setResult(null);
             setAcceptanceReview(null);
           }}
-        /></>
-      ) : null}
-      {mode === "real" && includedMeals.lunch && officeLunches && !reviewedPrep.assessments.length ? <p role="status">Office lunches need reviewed packed service and storage. Open the prep review above to make recipes available.</p> : null}
+      />
+      {includedMeals.lunch && officeLunches && !reviewedPrep.assessments.length ? <p role="status">Office lunches need reviewed packed service and storage. Open the prep review above to make recipes available.</p> : null}
 
       <div className="generate-config">
         <div className="config-week">
@@ -758,14 +726,14 @@ export function GenerateWeekExperience({
                       ) : (
                         <>
                           <strong>
-                            {recipe?.identity.emoji} {recipe?.identity.title}
+                            {recipe ? <RecipeThumbnail recipeId={recipe.identity.recipeId}/> : null} {recipe?.identity.title}
                           </strong>
                           <small>
                             {item.requestedPortions} portion
                             {item.requestedPortions === 1 ? "" : "s"} ·{" "}
                             {serviceLabel(item.service)}
                           </small>
-                          {mode === "real" && item.recipeId ? <MealFeedback key={item.recipeId} mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={() => setDraftFeedbackRevision((revision) => revision + 1)}/> : null}
+                          {item.recipeId ? <MealFeedback key={item.recipeId} mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={() => setDraftFeedbackRevision((revision) => revision + 1)}/> : null}
                           <div className="generated-actions">
                             <button
                               type="button"
