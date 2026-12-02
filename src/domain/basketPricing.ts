@@ -1,6 +1,6 @@
 import { appStorage } from '../cloud/storage'
 import { z } from 'zod'
-import { unitCodeSchema, type CanonicalIngredient, type PackageOffer } from './catalog'
+import { unitCodeSchema, type CanonicalIngredient, type PackageOffer, type UnitCode } from './catalog'
 import { calculatePackagePurchase } from './grocery'
 import type { BatchGroceryDemand } from './planningGroceryV3'
 import { convertQuantity, ingredientForVariant } from './units'
@@ -222,21 +222,30 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
     let priced = 0
     let perishableRemainderValue = 0
     let unpriced = 0
-    const unknownItems: { name: string; variant: string; reason: string }[] = []
-    const leftovers: { name: string; amount: number; unit: string; perishable: boolean }[] = []
+    const unknownItems: { name: string; variant: string; reason: string; kind: 'quantity' | 'price'; ingredientId: string; variantId: string }[] = []
+    const leftovers: { name: string; amount: number; unit: UnitCode; perishable: boolean }[] = []
+    const packages = new Map<string, ReturnType<typeof pricePackagePurchase> & { packageAmount: number; packageUnit: LocalPrice['unit'] }>()
     for (const line of demand.lines) {
-      const price = offers.get(`${line.canonicalIngredientId}:${line.variantId}`)
+      const key = `${line.canonicalIngredientId}:${line.variantId}`
+      const price = offers.get(key)
       const ingredient = catalog.get(line.canonicalIngredientId)
-      if (!price || !ingredient || line.total === null || line.pantry.toBuy === null) {
-        if (line.total !== 0) {
+      const issue = { name: line.name, variant: line.variant, ingredientId: line.canonicalIngredientId, variantId: line.variantId }
+      if (line.total === null || line.pantry.toBuy === null) {
+        unpriced++
+        unknownItems.push({ ...issue, kind: 'quantity', reason: 'Quantity needs review' })
+        continue
+      }
+      if (!price || !ingredient) {
+        if (line.pantry.toBuy > 0) {
           unpriced++
-          unknownItems.push({ name: line.name, variant: line.variant, reason: line.total === null || line.pantry.toBuy === null ? 'Quantity needs review' : 'Package price missing' })
+          unknownItems.push({ ...issue, kind: 'price', reason: 'Package price missing' })
         }
         continue
       }
       try {
         const gross = pricePackagePurchase({ amount: line.total, unit: line.unit }, ingredient, price)
         const net = pricePackagePurchase({ amount: line.pantry.toBuy, unit: line.unit }, ingredient, price)
+        if (net.packages > 0) packages.set(key, { ...net, packageAmount: price.amount, packageUnit: price.unit })
         priced++
         proportionalCost += net.estimatedConsumptionCost
         beforePantry += gross.estimatedCheckoutCost
@@ -248,10 +257,17 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
           if (price.perishable && net.usablePurchased.amount > 0) perishableRemainderValue += net.estimatedCheckoutCost * unused / net.usablePurchased.amount
         }
       } catch {
-        unpriced++
-        unknownItems.push({ name: line.name, variant: line.variant, reason: 'Package yield needs review' })
+        if (line.pantry.toBuy > 0) {
+          unpriced++
+          unknownItems.push({ ...issue, kind: 'quantity', reason: 'Package yield needs review' })
+        }
       }
     }
-    return { beforePantry, checkout, checkoutBySource, proportionalCost, priced, unpriced, unknownItems, leftovers, perishableRemainderValue }
+    const unknownQuantities = new Set([
+      ...demand.lines.filter(({ unresolved }) => unresolved).map((line) => `${line.canonicalIngredientId}:${line.variantId}`),
+      ...unknownItems.filter(({ kind }) => kind === 'quantity').map((item) => `${item.ingredientId}:${item.variantId}`),
+    ]).size
+    const missingPrices = unknownItems.filter(({ kind }) => kind === 'price').length
+    return { beforePantry, checkout, checkoutBySource, proportionalCost, priced, unpriced, unknownItems, unknownQuantities, missingPrices, packages, leftovers, perishableRemainderValue }
   }
 }

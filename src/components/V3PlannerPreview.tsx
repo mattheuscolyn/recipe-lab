@@ -7,7 +7,7 @@ import { inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../doma
 import { pinOtherMealChoices, preservedOtherMeals, requestSavedWeekEdit, type SavedWeekEdit } from "../domain/savedWeekEdits";
 import { generateWeekDraftAsync } from "../domain/generateWeekDraftAsync";
 import { PrepChecklist } from "./PrepChecklist";
-import { applyHouseholdPrepReviews, loadPrepReviews } from "../domain/householdPrepReview";
+import { applyHouseholdPrepReviews, loadPrepReviews, resolvePrepReviews } from "../domain/householdPrepReview";
 import type { PersonalDataV3 } from "../domain/personalDataV3";
 import type { PantryLot } from "../domain/personalData";
 import { pantryAvailability, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
@@ -62,18 +62,18 @@ export function V3PlannerPreview({
     setWeekEditMessage("Recalculating meals, cooking batches, and groceries…");
     try {
       const library = inspectPersonalRecipeLibrary(appStorage()).library;
-      const reviewed = applyHouseholdPrepReviews(library ? curatedRecipes(library) : [], loadPrepReviews());
+      const reviewed = applyHouseholdPrepReviews(library ? curatedRecipes(library) : [], library ? resolvePrepReviews(library, loadPrepReviews()) : []);
       const { generationRequest, request, targetId, unlockMealRequirementId } = requestSavedWeekEdit(acceptedPlan.current, edit, pantry, reviewed.recipes, reviewed.assessments);
       const ingredients = library ? personalIngredientCatalog(library, canonicalIngredients) : canonicalIngredients;
       const prices = loadLocalPrices(ingredients);
       const draft = await generateWeekDraftAsync({
-        request: { ...(edit.action === "try-another" ? pinOtherMealChoices(generationRequest, acceptedPlan.current.draft, targetId) : generationRequest), prices },
+        request: { ...(edit.action === "lock" ? generationRequest : pinOtherMealChoices(generationRequest, acceptedPlan.current.draft, targetId)), prices },
         ingredients,
         options: { maxSearchNodes: 12_000, maxOptionsPerRequirement: 10, maxCompleteSolutions: 8, maxRoutes: 1_200, maxPrepWindowsPerRoute: 1, maxStoredMealsPerBatch: 4 },
       });
       const target = draft.meals.find(({ mealRequirementId }) => mealRequirementId === targetId);
       if (edit.action !== "skip" && target?.status !== "planned") throw new Error("No feasible recipe fits this change. Your saved week is still available.");
-      if (edit.action === "try-another" && !preservedOtherMeals(acceptedPlan.current.draft, draft, targetId)) throw new Error("This swap would leave another meal without its recipe. The saved week is unchanged.");
+      if (edit.action !== "lock" && !preservedOtherMeals(acceptedPlan.current.draft, draft, targetId)) throw new Error("This edit would change another meal. The saved week is unchanged.");
       const review = reviewWeekDraftAcceptance({
         mode: "real", request: { ...request, prices }, draft, current: acceptedPlan.current.personalData,
         acceptedAt: new Date().toISOString(), confirmReplaceProspective: true, unlockMealRequirementId,
@@ -141,7 +141,7 @@ export function V3PlannerPreview({
               <button type="button" className="primary" onClick={saveWeekEdit}>Save calendar edit</button>
               <button type="button" onClick={() => { setWeekEdit(null); setWeekEditMessage("Edit discarded."); }}>Discard edit</button>
             </> : null}
-            {onGrocery ? <button type="button" onClick={onGrocery}>Open Grocery</button> : null}
+            {onGrocery ? <button type="button" className="primary" onClick={onGrocery}>View grocery list</button> : null}
             {acceptedPlan?.previous && visiblePlan === acceptedPlan && !weekEdit && !editingWeek ? <button type="button" onClick={() => {
               const result = rollbackAcceptedWeekPlanTransaction(appStorage(), acceptedPlan.fingerprint, new Date().toISOString());
               if (result.envelope) setAcceptedPlan(result.envelope);

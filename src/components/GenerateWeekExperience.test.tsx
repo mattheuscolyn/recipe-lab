@@ -1,10 +1,18 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { GenerateWeekExperience } from './GenerateWeekExperience'
 import { canonicalIngredients } from '../data/pilotCatalog'
-import { emptyPersonalRecipeLibrary, savePersonalRecipeRevision } from '../domain/personalRecipesV3'
+import { buildPersonalRecipeRevision, emptyPersonalRecipeLibrary, savePersonalRecipeRevision } from '../domain/personalRecipesV3'
+import { AcceptedWeekGrocery } from './AcceptedWeekPlan'
+import { libraryIngredients } from '../data/ingredientCatalog'
+import { buildGenerateWeekPreviewRequest } from '../domain/generateWeekPreview'
+import { generateWeekDraft } from '../domain/weekGeneratorV3'
+import { personalDataV3Schema } from '../domain/personalDataV3'
+import { commitAcceptedWeekPlan, loadAcceptedWeekPlan, reviewWeekDraftAcceptance } from '../domain/weekDraftAcceptanceV3'
+import { emptyWeeklyOperations } from '../domain/weeklyOperations'
+import { savePriceOption } from '../domain/basketPricing'
 
 beforeEach(() => window.localStorage.clear())
 
@@ -41,5 +49,44 @@ describe('Generate Week interactive preview', () => {
     expect(screen.getByRole('heading', { name: 'Edit recipe' })).toBeInTheDocument()
     expect(screen.getByDisplayValue('Our Test Tacos')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save recipe' })).toBeEnabled()
+  })
+
+  it('keeps an isolated grocery checklist after refresh and scopes it to the accepted plan', async () => {
+    const storage = window.localStorage
+    const ingredient = libraryIngredients.find(({ id }) => id === 'ingredient-tofu')!
+    const variantId = 'variant-tofu-silken'
+    const now = '2026-12-01T20:00:00.000Z'
+    const recipe = buildPersonalRecipeRevision({
+      personalRecipeId: '90000000-0000-4000-8000-000000000098', revision: 1, title: 'Test tofu dinner', description: 'Isolated grocery test.', sourceUrl: null, notes: '', storageNotes: '', emoji: '🍽️', servings: 2, activeMinutes: 15, totalMinutes: 20, mealRoles: ['dinner'],
+      ingredients: [{ ingredientId: ingredient.id, variantId, amount: 30, unit: 'oz_mass', optional: false }], authorshipConfirmed: true, authorshipStatement: 'This is a household recipe for verification.', freshUseReviewed: true, createdAt: now, updatedAt: now,
+    }, libraryIngredients)
+    const request = buildGenerateWeekPreviewRequest({
+      weekStart: '2026-11-30', timeZone: 'America/Los_Angeles', mode: 'real',
+      includedMeals: { breakfast: false, lunch: false, dinner: true }, dinnerDays: [2],
+      portions: { breakfast: 1, lunch: 1, dinner: 2 }, sundayPrep: false, maxDinnerActiveMinutes: 45,
+      officeLunches: true, avoidedRecipeIds: [], preferredRecipeIds: [], pantry: [], personalRecipes: [recipe],
+    })
+    const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options: { maxSearchNodes: 25 } })
+    const current = personalDataV3Schema.parse({ schemaVersion: 3, preferences: {}, plan: [], checkedGroceries: {}, pantry: [], mealRequirements: [], cookEvents: [], batches: [], allocations: [], preparedFoodLots: [], tasks: [], legacyRecipeChoices: [], migrationRecovery: null })
+    const candidate = reviewWeekDraftAcceptance({ mode: 'real', request, draft, current, acceptedAt: now }).candidate!
+    expect(commitAcceptedWeekPlan(storage, candidate, { expectedFingerprint: null, activationEnabled: true }).persisted).toBe(true)
+    savePriceOption({ ingredientId: ingredient.id, variantId, amount: 14, unit: 'oz_mass', dollars: 2, perishable: true, source: 'sample' }, storage)
+    const envelope = loadAcceptedWeekPlan(storage).envelope!
+    const props = { operations: emptyWeeklyOperations(), pantry: [] }
+    const first = render(<AcceptedWeekGrocery envelope={envelope} {...props}/>)
+    const aisle = screen.getByRole('heading', { name: 'Refrigerated' }).parentElement!
+    expect(within(aisle).getAllByText('30 oz').filter((element) => element.closest('.coverage-grid'))).toHaveLength(2)
+    expect(within(aisle).getByText(/Buy 3 packages.*14 oz.*sample estimate/)).toBeVisible()
+    const user = userEvent.setup()
+    const checkbox = screen.getByRole('checkbox', { name: /tofu/i })
+    checkbox.focus()
+    expect(checkbox).toHaveFocus()
+    await user.keyboard(' ')
+    expect(screen.getByRole('checkbox', { name: /tofu/i })).toBeChecked()
+    first.unmount()
+    const refreshed = render(<AcceptedWeekGrocery envelope={loadAcceptedWeekPlan(storage).envelope!} {...props}/>)
+    expect(screen.getByRole('checkbox', { name: /tofu/i })).toBeChecked()
+    refreshed.rerender(<AcceptedWeekGrocery envelope={{ ...envelope, current: { ...envelope.current, acceptedAt: '2026-12-01T21:00:00.000Z' } }} {...props}/>)
+    expect(screen.getByRole('checkbox', { name: /tofu/i })).not.toBeChecked()
   })
 })

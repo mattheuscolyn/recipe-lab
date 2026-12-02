@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { FROZEN_GUIDANCE, RICE_GUIDANCE, STORAGE_GUIDANCE, loadPrepReviews, recipeContainsRice, savePrepReviews, type PrepReview } from '../domain/householdPrepReview'
 import type { RecipeV3 } from '../domain/recipeV3'
 
-export function HouseholdPrepReview({ recipes, onSaved }: { recipes: RecipeV3[]; onSaved: (reviews: PrepReview[]) => void }) {
+export function HouseholdPrepReview({ recipes, effectiveReviews, onSaved }: { recipes: RecipeV3[]; effectiveReviews?: PrepReview[]; onSaved: (reviews: PrepReview[]) => void }) {
   const [open, setOpen] = useState(false)
   const [reviews, setReviews] = useState(loadPrepReviews)
   const [selected, setSelected] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [message, setMessage] = useState('')
   const [confirmed, setConfirmed] = useState(false)
-  const prior = selected.length === 1 ? reviews.find((review) => review.recipeId === selected[0] && recipes.some(({ identity }) => identity.recipeId === review.recipeId && identity.revisionId === review.revisionId)) : undefined
+  const applicable = effectiveReviews ?? reviews
+  const prior = selected.length === 1 ? applicable.find((review) => review.recipeId === selected[0] && recipes.some(({ identity }) => identity.recipeId === review.recipeId && identity.revisionId === review.revisionId)) : undefined
   const filtered = recipes.filter(({ identity }) => identity.title.toLowerCase().includes(query.trim().toLowerCase()))
   return <details className="bulk-review" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>Review recipes for Sunday prep and office lunches</summary>
@@ -21,7 +22,7 @@ export function HouseholdPrepReview({ recipes, onSaved }: { recipes: RecipeV3[];
       {filtered.map(({ identity }) => <article key={identity.recipeId}><label>
         <input type="checkbox" checked={selected.includes(identity.recipeId)} onChange={(event) => { setConfirmed(false); setSelected((ids) => event.target.checked ? [...ids, identity.recipeId] : ids.filter((id) => id !== identity.recipeId)) }}/>
         {' '}{identity.title}
-      </label> · {reviews.some((review) => review.revisionId === identity.revisionId && review.recipeId === identity.recipeId) ? 'Reviewed for this revision' : 'Fresh use only'}</article>)}
+      </label> · {reviews.some((review) => review.revisionId === identity.revisionId && review.recipeId === identity.recipeId) ? 'Reviewed for this revision' : applicable.some((review) => review.revisionId === identity.revisionId) ? 'Previous handling review applies to this unchanged recipe' : 'Fresh use only'}</article>)}
       {!filtered.length ? <p>Enable a recipe for fresh use first, or try another search.</p> : null}
     </div>
     {selected.length ? <form className="prep-review-form" key={prior?.reviewedAt ?? 'new-review'} onSubmit={(event) => {

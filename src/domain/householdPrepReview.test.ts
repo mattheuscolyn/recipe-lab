@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { libraryIngredients, libraryRecipes } from '../data/recipeLibrary'
-import { buildPersonalRecipeRevision, importedRecipeToPersonalInput } from './personalRecipesV3'
-import { applyHouseholdPrepReviews, prepReviewSchema, recipeContainsRice, type PrepReview } from './householdPrepReview'
+import { buildPersonalRecipeRevision, emptyPersonalRecipeLibrary, importedRecipeToPersonalInput } from './personalRecipesV3'
+import { applyHouseholdPrepReviews, prepReviewSchema, recipeContainsRice, resolvePrepReviews, type PrepReview } from './householdPrepReview'
 import { buildGenerateWeekPreviewRequest, type GenerateWeekPreviewConfiguration } from './generateWeekPreview'
 import { generateWeekDraft } from './weekGeneratorV3'
 import { createBasketPricer } from './basketPricing'
+import { commitAcceptedWeekPlan, loadAcceptedWeekPlan, reviewWeekDraftAcceptance } from './weekDraftAcceptanceV3'
+import { personalDataV3Schema } from './personalDataV3'
+import { convertQuantity } from './units'
 
 const now = '2026-11-29T18:00:00.000Z'
 const titles = ['Three Sisters soup (corn, bean and squash)', 'Chickpea and vegetable curry', 'Whitefish tacos', 'Turkey stir-fry', 'Chicken Tikka', '20-Minute Beef Stroganoff', 'Adult Macaroni and Cheese', 'Za’atar chicken sheet pan dinner']
@@ -71,7 +74,82 @@ describe('household prep and office lunches', () => {
     const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options: { ...options, maxSearchNodes: 200 } })
     expect(draft.status).toBe('incomplete')
     expect(draft.meals.filter(({ meal, status }) => meal === 'lunch' && status === 'planned')).toHaveLength(0)
+    expect(draft.unmetRequirements.filter(({ mealRequirementId }) => mealRequirementId.endsWith('-lunch')).every(({ blockers }) =>
+      blockers.some(({ code }) => code === 'no-reviewed-stored-lunch'))).toBe(true)
   })
+
+  it('carries an existing review through nutrition-only revisions but not changes to ingredients', () => {
+    const original = importedRecipeToPersonalInput(libraryRecipes.find(({ title }) => title === titles[0])!, now)
+    const previous = buildPersonalRecipeRevision(original, libraryIngredients)
+    const current = { ...original, revision: 2, reportedNutrition: { caloriesKcal: 200 } }
+    const revised = buildPersonalRecipeRevision(current, libraryIngredients)
+    const stored = { ...review(0), recipeId: original.personalRecipeId, revisionId: previous.identity.revisionId }
+    const revisions = [{ input: original, recipe: previous }, { input: current, recipe: revised }]
+    const record = { personalRecipeId: original.personalRecipeId, activeRevisionId: revised.identity.revisionId, recommendationEnabled: true, revisions }
+    const library = { ...emptyPersonalRecipeLibrary(), recipes: [record] }
+    expect(resolvePrepReviews(library, [stored])).toEqual([{ ...stored, revisionId: revised.identity.revisionId }])
+    const changed = { ...current, ingredients: current.ingredients.slice(1), revision: 3 }
+    const changedRecipe = buildPersonalRecipeRevision(changed, libraryIngredients)
+    expect(resolvePrepReviews({ ...library, recipes: [{ ...record, activeRevisionId: changedRecipe.identity.revisionId, revisions: [...revisions, { input: changed, recipe: changedRecipe }] }] }, [stored])).toEqual([])
+  })
+
+  it('fills Dec 2–5 with a feasible prep window despite a one-node ranking limit and reconciles saved demand', () => {
+    const overlay = applyHouseholdPrepReviews(base, [
+      review(0, { fridgeHours: 48 }), review(1, { prep: false, fridgeHours: 36 }),
+      review(2, { assembly: 'intensive' }), review(3, { rice: true, fridgeHours: 24 }),
+    ])
+    const fixed = {
+      ...config, portions: { breakfast: 2, lunch: 1, dinner: 2 },
+      lunchDays: [2, 3, 4, 5], dinnerDays: [2, 3, 4, 5], overrides: {},
+      allowOfficeAssembly: true, earliestCookingStart: '2026-12-01T23:00:00.000Z',
+      pantry: config.pantry?.map((lot) => ({ ...lot, quantity: { amount: 1, unit: 'ml' as const } })),
+      initialPrepWindow: { date: '2026-12-01', start: '17:00', end: '19:00' },
+      personalRecipes: overlay.recipes, personalAssessments: overlay.assessments,
+    } satisfies GenerateWeekPreviewConfiguration
+    const request = buildGenerateWeekPreviewRequest(fixed)
+    const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options: { ...options, maxSearchNodes: 1 } })
+    const meals = draft.meals.filter(({ status }) => status === 'planned')
+    expect(draft.status).toBe('complete')
+    expect(meals).toHaveLength(8)
+    expect(meals.reduce((sum, meal) => sum + meal.requestedPortions, 0)).toBe(12)
+    const lunches = meals.filter(({ meal }) => meal === 'lunch')
+    expect(lunches.every(({ recipeId, service }) => [base[0].identity.recipeId, base[1].identity.recipeId].includes(recipeId!) && service === 'refrigerated-leftover')).toBe(true)
+    expect(draft.selectedRoutes.some(({ pattern }) => pattern === 'prior-meal-leftovers')).toBe(true)
+    expect(draft.selectedRoutes.every(({ cookingStartsAt, activeMinutes }) => cookingStartsAt! >= fixed.earliestCookingStart && activeMinutes <= 45)).toBe(true)
+    for (const batch of draft.batches) {
+      const allocations = draft.allocations.filter(({ source }) => source.kind === 'planned-batch' && source.batchId === batch.batchId)
+      expect(allocations.length).toBeGreaterThan(0)
+      expect(allocations.reduce((total, allocation) => total + allocation.amount.amount, 0)).toBeLessThanOrEqual(batch.plannedOutput.amount + 1e-9)
+    }
+    const oil = draft.groceryDemand.lines.find(({ canonicalIngredientId, variantId }) => canonicalIngredientId === oliveOil.ingredientId && variantId === oliveOil.variantId)!
+    const expected = draft.batches.reduce((total, batch) => {
+      const recipe = request.recipeSnapshot.find(({ identity }) => identity.revisionId === batch.recipeRevisionId)!
+      return total + recipe.requirements.filter(({ canonicalIngredientId, variantId, optional }) =>
+        canonicalIngredientId === oil.canonicalIngredientId && variantId === oil.variantId && !optional)
+        .reduce((sum, { selectedPlanningQuantity }) => selectedPlanningQuantity?.amount != null
+          ? sum + convertQuantity({ amount: selectedPlanningQuantity.amount, unit: selectedPlanningQuantity.unit }, oil.unit).amount * batch.multiplier : sum, 0)
+    }, 0)
+    expect(oil.total).toBeCloseTo(expected)
+    const expectedNet = Math.max(0, expected - convertQuantity({ amount: 1, unit: 'ml' }, oil.unit).amount)
+    expect(oil.pantry.toBuy).toBeCloseTo(expectedNet)
+    const price = createBasketPricer(libraryIngredients, [oliveOil])(draft.groceryDemand)
+    expect(expectedNet).toBeGreaterThan(0)
+    expect(price.packages.get(`${oil.canonicalIngredientId}:${oil.variantId}`)?.packages).toBe(Math.ceil(convertQuantity({ amount: expectedNet, unit: oil.unit }, 'ml').amount / 500))
+
+    const storage = new Map<string, string>()
+    const isolated = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => { storage.set(key, value) }, removeItem: (key: string) => { storage.delete(key) } }
+    const current = personalDataV3Schema.parse({ schemaVersion: 3, preferences: {}, plan: [], checkedGroceries: {}, pantry: [], mealRequirements: [], cookEvents: [], batches: [], allocations: [], preparedFoodLots: [], tasks: [], legacyRecipeChoices: [], migrationRecovery: null })
+    const reviewed = reviewWeekDraftAcceptance({ mode: 'real', request, draft, current, acceptedAt: fixed.earliestCookingStart })
+    expect(reviewed.candidate, JSON.stringify(reviewed.blockers)).toBeTruthy()
+    expect(commitAcceptedWeekPlan(isolated, reviewed.candidate!, { expectedFingerprint: null, activationEnabled: true }).persisted).toBe(true)
+    expect(loadAcceptedWeekPlan(isolated).envelope?.current.groceryProvenance.demand).toEqual(draft.groceryDemand)
+
+    const late = buildGenerateWeekPreviewRequest({ ...fixed, initialPrepWindow: { date: '2026-12-02', start: '14:00', end: '15:00' } })
+    const partial = generateWeekDraft({ request: late, ingredients: libraryIngredients, options: { ...options, maxSearchNodes: 250 } })
+    expect(partial.meals.find(({ date, meal }) => date === '2026-12-02' && meal === 'lunch')?.status).toBe('unmet')
+    expect(partial.unmetRequirements.find(({ mealRequirementId }) => mealRequirementId === 'meal-requirement-2026-12-02-lunch')?.blockers)
+      .toContainEqual(expect.objectContaining({ code: 'no-reviewed-lunch-fits-window' }))
+  }, 30_000)
 })
 
 it('uses a fitting weekday prep window when Sunday is outside the reviewed fridge limit', () => {

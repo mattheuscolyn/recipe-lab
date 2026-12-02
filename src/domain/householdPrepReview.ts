@@ -2,6 +2,7 @@ import { appStorage } from '../cloud/storage'
 import { z } from 'zod'
 import { officeServiceAssessmentSchema, type OfficeServiceAssessment } from './generatorV3'
 import { recipeV3Schema, type RecipeV3 } from './recipeV3'
+import type { PersonalRecipeInput, PersonalRecipeLibrary } from './personalRecipesV3'
 
 export const STORAGE_GUIDANCE = 'https://ask.fsis.usda.gov/article/How-do-I-handle-leftovers-safely/'
 export const FROZEN_GUIDANCE = 'https://ask.fsis.usda.gov/article/Can-you-reheat-leftovers-without-thawing-them-first'
@@ -37,6 +38,29 @@ export function savePrepReviews(reviews: PrepReview[]) {
   const parsed = prepReviewSchema.array().parse(reviews)
   const revisions = new Set(parsed.map(({ recipeId, revisionId }) => `${recipeId}:${revisionId}`))
   appStorage().setItem(key, JSON.stringify([...loadPrepReviews().filter(({ recipeId, revisionId }) => !revisions.has(`${recipeId}:${revisionId}`)), ...parsed]))
+}
+
+function handlingFingerprint(input: PersonalRecipeInput) {
+  return JSON.stringify([
+    input.title, input.sourceUrl, input.activeMinutes, input.totalMinutes, input.reportedTimes, input.storageNotes, input.notes, input.mealRoles,
+    input.ingredients.map(({ ingredientId, variantId, amount, unit, optional, preparation, originalText }) =>
+      [ingredientId, variantId, amount, unit, optional, preparation || null, originalText || null]),
+  ])
+}
+
+/** A new nutrition or portion record does not by itself invalidate an existing handling review. */
+export function resolvePrepReviews(library: PersonalRecipeLibrary, reviews: PrepReview[]): PrepReview[] {
+  return library.recipes.flatMap((record) => {
+    const active = record.revisions.find(({ recipe }) => recipe.identity.revisionId === record.activeRevisionId)
+    if (!active) return []
+    const records = reviews.filter(({ recipeId }) => recipeId === record.personalRecipeId)
+    const direct = records.find(({ revisionId }) => revisionId === record.activeRevisionId)
+    if (direct) return [direct]
+    const fingerprint = handlingFingerprint(active.input)
+    const revisions = new Set(record.revisions.filter(({ input }) => handlingFingerprint(input) === fingerprint).map(({ recipe }) => recipe.identity.revisionId))
+    const prior = records.filter(({ revisionId }) => revisions.has(revisionId)).sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt))[0]
+    return prior ? [{ ...prior, revisionId: record.activeRevisionId }] : []
+  })
 }
 
 /** Overlay exact private revisions. Public source records and fresh-use revisions stay immutable. */

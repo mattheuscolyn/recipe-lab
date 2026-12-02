@@ -3,7 +3,7 @@ import { RecipeThumbnail } from './RecipeThumbnail';
 import { appStorage } from '../cloud/storage'
 import { confirmGroceryPurchase, groceryPurchaseKey, outstandingShoppingDemand, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
 import type { PantryLot } from "../domain/personalData";
-import { loadLocalPrices, pricePackagePurchase } from "../domain/basketPricing";
+import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
 import { unitCodeSchema, type UnitCode } from "../domain/catalog";
 import { convertQuantity } from "../domain/units";
 import { useMemo, useState } from "react";
@@ -13,6 +13,9 @@ import { MealFeedback } from "./MealFeedback";
 import { BasketEstimate } from "./BasketEstimate";
 import { libraryIngredients } from "../data/ingredientCatalog";
 import { inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../domain/personalRecipesV3";
+import { groceryDepartment, groceryDepartments, groceryQuantity } from "../domain/groceryDisplay";
+import { MealRecipeChoice } from "./MealRecipeChoice";
+import { estimateMealCalories } from "../domain/batchNutrition";
 
 const CHECKS_KEY = "recipe-lab.generated-grocery-checks.v1";
 const meals = ["breakfast", "lunch", "dinner"] as const;
@@ -44,7 +47,7 @@ function keyFor(
   ingredientId: string,
   variantId: string,
 ) {
-  return `${envelope.current.request.horizon.start}:${ingredientId}:${variantId}`;
+  return `${envelope.current.acceptedAt}:${envelope.current.draft.proposalId}:${ingredientId}:${variantId}`;
 }
 
 export function AcceptedWeekCalendar({
@@ -61,6 +64,7 @@ export function AcceptedWeekCalendar({
   operations?: WeeklyOperations;
 }) {
   const plan = envelope.current;
+  const [showSkipped, setShowSkipped] = useState(false);
   const recipes = useMemo(
     () =>
       new Map(
@@ -109,7 +113,7 @@ export function AcceptedWeekCalendar({
         </span>
       </header>
       <div className="generated-week accepted-calendar">
-        {dates.map((date) => (
+        {dates.filter((date) => showSkipped || plan.draft.meals.some((item) => item.date === date && item.status !== "skipped")).map((date) => (
           <article key={date}>
             <header>
               <span>{friendly(date, { weekday: "short" })}</span>
@@ -122,7 +126,9 @@ export function AcceptedWeekCalendar({
                 (candidate) =>
                   candidate.date === date && candidate.meal === meal,
               );
+              if ((!item || item.status === "skipped") && !showSkipped) return null;
               const recipe = item?.recipeId ? recipes.get(item.recipeId) : null;
+              const estimate = item && estimateMealCalories(recipe, item, plan.draft, plan.personalData);
               const requirement = item
                 ? plan.request.mealRequirements.find(
                     ({ mealRequirementId }) =>
@@ -152,6 +158,7 @@ export function AcceptedWeekCalendar({
                         {item.requestedPortions} portion
                         {item.requestedPortions === 1 ? "" : "s"}
                       </small>
+                      <small>{estimate ? `≈${Math.round(estimate.kcal)} kcal for this meal${estimate.inferred ? " · inferred nutrition basis" : ""}` : "Meal calories unavailable"}</small>
                       {item.recipeId ? <MealFeedback mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={onFeedback} planningOnly={Boolean(operations)}/> : null}
                       {logged ? <small>{operations?.eaten[item.mealRequirementId] ? "Eaten" : "Batch prepared"} · <a href="#daily-cooking">Daily cooking</a></small> : null}
                       {onEdit && !logged ? (
@@ -187,8 +194,10 @@ export function AcceptedWeekCalendar({
                               })
                             }
                           >
-                            Change
+                            Swap
                           </button>
+                          <details>
+                          <summary>More actions</summary>
                           <button
                             type="button"
                             aria-pressed={requirement?.lock.locked ?? false}
@@ -211,6 +220,7 @@ export function AcceptedWeekCalendar({
                           >
                             Skip
                           </button>
+                          </details>
                         </fieldset>
                       ) : null}
                     </>
@@ -232,7 +242,8 @@ export function AcceptedWeekCalendar({
                   ) : (
                     <>
                       <strong>Open meal</strong>
-                      {onEdit && item ? <button type="button" disabled={busy} onClick={() => onEdit({ date, meal, action: "restore" })}>Find a recipe</button> : null}
+                      {onEdit && item && !requirement?.lock.locked ? <MealRecipeChoice label={`${date} ${meal}`} meal={meal}
+                        recipes={plan.request.recipeSnapshot} disabled={busy} onChoose={(recipeId) => onEdit({ date, meal, action: "select", recipeId })}/> : null}
                     </>
                   )}
                 </div>
@@ -241,6 +252,7 @@ export function AcceptedWeekCalendar({
           </article>
         ))}
       </div>
+      <label className="show-skipped"><input type="checkbox" checked={showSkipped} onChange={(event) => setShowSkipped(event.target.checked)}/> Show skipped meals</label>
       {plan.draft.shoppingReadiness.status !== "ready" ? (
         <p className="accepted-warning" role="status">
           <strong>Shopping review needed.</strong> Known quantities are saved,
@@ -288,18 +300,31 @@ export function AcceptedWeekGrocery({
     catch { currentDemandUnavailable = true; }
   }
   const prices = loadLocalPrices(ingredients);
+  const basket = createBasketPricer(ingredients, prices)(demand);
   const displayedLines = [...demand.lines, ...demandSaved.lines.filter((line) =>
     operations?.purchases[groceryPurchaseKey(envelope.current.request.horizon.start, line)]?.length &&
     !demand.lines.some((item) => item.canonicalIngredientId === line.canonicalIngredientId && item.variantId === line.variantId),
   ).map((line) => ({ ...line, total: 0, unresolved: false, knownSubtotal: 0, contributions: [], pantry: { ...line.pantry, applied: 0, knownToBuy: 0, toBuy: 0 } }))];
+  const groups = new Map<string, typeof displayedLines>();
+  for (const line of displayedLines) {
+    const existing = groups.get(line.canonicalIngredientId);
+    if (existing) existing.push(line);
+    else groups.set(line.canonicalIngredientId, [line]);
+  }
   return (
     <section className="accepted-grocery" aria-label="Saved plan grocery list">
       {onUpdate ? <p>Check off items as you shop. Confirm purchases separately with the actual quantity to add them to Pantry.</p> : null}
       <p role="status">{purchaseMessage}</p>
-      <BasketEstimate demand={demand} ingredients={ingredients} onManagePrices={onManagePrices} meals={planned.length} portions={planned.reduce((sum, meal) => sum + meal.requestedPortions, 0)}/>
+      <BasketEstimate basket={basket} demand={demand} ingredients={ingredients} complete={envelope.current.draft.status === "complete"} onManagePrices={onManagePrices} meals={planned.length} portions={planned.reduce((sum, meal) => sum + meal.requestedPortions, 0)}/>
       {currentDemandUnavailable ? <p role="alert">Current stock could not be matched to the saved recipes. The original shopping quantities are shown.</p> : null}
       {!displayedLines.length ? <p>No outstanding grocery lines.</p> : null}
-      {displayedLines.map((line) => {
+      {groceryDepartments.map((department) => {
+        const departmentGroups = [...groups.values()].filter(([line]) => groceryDepartment(line.canonicalIngredientId, line.variantId) === department);
+        if (!departmentGroups.length) return null;
+        return <section className="grocery-department" key={department}><h2>{department}</h2>{departmentGroups.map((lines) => (
+          <div className="grocery-ingredient" key={lines[0].canonicalIngredientId}>
+            {lines.length > 1 && <h3>{lines[0].name}</h3>}
+            {lines.map((line) => {
         const key = keyFor(
           envelope,
           line.canonicalIngredientId,
@@ -313,13 +338,9 @@ export function AcceptedWeekGrocery({
         const availableUnits = unitCodeSchema.options.filter((unit) => {
           try { convertQuantity({ amount: 1, unit }, line.unit, ingredient); return true } catch { return false }
         });
-        let suggested = line.unresolved ? undefined : line.pantry.knownToBuy || undefined;
-        if (price && ingredient && suggested) {
-          try {
-            const checkout = pricePackagePurchase({ amount: suggested, unit: line.unit }, ingredient, price);
-            suggested = Number(checkout.usablePurchased.amount.toFixed(6));
-          } catch { /* user enters the actual amount in the grocery unit */ }
-        }
+        const checkout = basket.packages.get(`${line.canonicalIngredientId}:${line.variantId}`);
+        const suggested = checkout ? Number(checkout.usablePurchased.amount.toFixed(6)) : line.unresolved ? undefined : line.pantry.knownToBuy || undefined;
+        const quantity = (amount: number, unit = line.unit, approximate = false) => groceryQuantity(line.canonicalIngredientId, amount, unit, approximate);
         return (
           <article
             key={key}
@@ -346,25 +367,26 @@ export function AcceptedWeekGrocery({
                 <strong>
                   {line.total === null
                     ? "Partly unresolved"
-                    : `${formatKitchenQuantity(line.total, line.unit, line.contributions.some(({ approximate }) => approximate))}`}
+                    : quantity(line.total, line.unit, line.contributions.some(({ approximate }) => approximate))}
                 </strong>
               </div>
               <div>
                 <span>In pantry</span>
                 <strong>
-                  {formatKitchenQuantity(line.pantry.applied, line.unit)}
+                  {quantity(line.pantry.applied)}
                 </strong>
               </div>
               <div>
                 <span>To buy</span>
                 <strong>
                   {line.pantry.toBuy === null
-                    ? `At least ${formatKitchenQuantity(line.pantry.knownToBuy, line.unit, line.contributions.some(({ approximate }) => approximate))}`
-                    : `${formatKitchenQuantity(line.pantry.toBuy, line.unit, line.contributions.some(({ approximate }) => approximate))}`}
+                    ? `At least ${quantity(line.pantry.knownToBuy, line.unit, line.contributions.some(({ approximate }) => approximate))}`
+                    : quantity(line.pantry.toBuy, line.unit, line.contributions.some(({ approximate }) => approximate))}
                 </strong>
               </div>
             </div>
-            {purchases.length ? <p>Purchase confirmed · {purchases.reduce((sum, receipt) => sum + receipt.amount, 0)} {line.unit} total. Correct remaining stock in Pantry.</p> : null}
+            {checkout ? <p className="grocery-packages">Buy {checkout.packages} {checkout.packages === 1 ? "package" : "packages"} · {unitCodeSchema.safeParse(checkout.packageUnit).success ? formatKitchenQuantity(checkout.packageAmount, checkout.packageUnit as UnitCode) : `${checkout.packageAmount} ${checkout.packageUnit}`} each · ${checkout.estimatedCheckoutCost.toFixed(2)}{price?.source === "sample" ? " sample estimate" : ""}</p> : null}
+            {purchases.length ? <p className="grocery-packages">Purchase confirmed · {quantity(purchases.reduce((sum, receipt) => sum + receipt.amount, 0))} total.</p> : null}
             {purchases.length && extraPurchase !== key && onUpdate && line.pantry.knownToBuy > 0 ? <button type="button" onClick={() => setExtraPurchase(key)}>Record another purchase</button> : null}
             {onUpdate && pantry && !currentDemandUnavailable && ((!purchases.length && (line.unresolved || line.pantry.knownToBuy > 0)) || extraPurchase === key) ? <details open={extraPurchase === key ? true : undefined}>
               <summary>Record purchase</summary>
@@ -401,7 +423,7 @@ export function AcceptedWeekGrocery({
                     <b>
                       {item.amount === null
                         ? (item.note ?? "Needs review")
-                        : `${item.amount} ${item.unit}`}
+                        : quantity(item.amount, item.unit, item.approximate)}
                     </b>
                   </li>
                 ))}
@@ -409,6 +431,7 @@ export function AcceptedWeekGrocery({
             </details>
           </article>
         );
+      })}</div>))}</section>
       })}
       {demand.uncertainties.length ? (
         <aside className="accepted-warning">

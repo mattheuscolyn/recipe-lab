@@ -7,8 +7,9 @@ import type { AcceptedWeekPlan } from './weekDraftAcceptanceV3'
 export type SavedWeekEdit = {
   date: string
   meal: 'breakfast' | 'lunch' | 'dinner'
-  action: 'portions' | 'skip' | 'restore' | 'try-another' | 'lock'
+  action: 'portions' | 'skip' | 'restore' | 'try-another' | 'lock' | 'select'
   portions?: number
+  recipeId?: string
 }
 
 export function pinOtherMealChoices(request: PlanningRequest, draft: WeekDraft, targetId: string): PlanningRequest {
@@ -41,7 +42,7 @@ export function requestSavedWeekEdit(plan: AcceptedWeekPlan, edit: SavedWeekEdit
   if (locked && edit.action !== 'lock') throw new Error('Unlock this meal before changing it.')
   if (edit.action === 'lock' && !meal?.recipeId) throw new Error('Choose a recipe before locking this meal.')
   const unlockMealRequirementId = edit.action === 'lock' && locked ? id : undefined
-  const temporarilyLocked = edit.action === 'portions' && Boolean(meal?.recipeId)
+  const temporarilyLocked = edit.action === 'select' || (edit.action === 'portions' && Boolean(meal?.recipeId))
   const shouldLock = !locked && (edit.action === 'lock' || temporarilyLocked)
   const snapshotIds = new Set(request.recipeSnapshot.map(({ identity }) => identity.recipeId))
   const added = recipes.filter(({ identity }) => !snapshotIds.has(identity.recipeId))
@@ -49,12 +50,16 @@ export function requestSavedWeekEdit(plan: AcceptedWeekPlan, edit: SavedWeekEdit
   request.serviceAssessments.push(...assessments.filter(({ recipeId, recipeRevisionId }) => added.some(({ identity }) => identity.recipeId === recipeId && identity.revisionId === recipeRevisionId)))
   request.pantry = pantry
   request.lockedChoices = request.lockedChoices.filter(({ mealRequirementId }) => mealRequirementId !== id)
-  if (shouldLock && meal?.recipeId && meal.recipeRevisionId) {
+  if (edit.action === 'select') {
+    const recipe = request.recipeSnapshot.find(({ identity }) => identity.recipeId === edit.recipeId)
+    if (!recipe) throw new Error('This recipe is unavailable.')
+    request.lockedChoices.push({ mealRequirementId: id, recipeId: recipe.identity.recipeId, recipeRevisionId: recipe.identity.revisionId })
+  } else if (shouldLock && meal?.recipeId && meal.recipeRevisionId) {
     request.lockedChoices.push({ mealRequirementId: id, recipeId: meal.recipeId, recipeRevisionId: meal.recipeRevisionId })
   }
   target.lock = { locked: shouldLock, reason: shouldLock ? 'Selected in the saved calendar.' : null }
   target.status = edit.action === 'skip' ? 'skipped' : 'unplanned'
-  target.requestedPortions = edit.action === 'skip' ? 0 : edit.portions ?? (target.requestedPortions || 2)
+  target.requestedPortions = edit.action === 'skip' ? 0 : edit.portions ?? (target.requestedPortions || (target.meal === 'lunch' ? 1 : 2))
   if (edit.action === 'try-another' && meal?.recipeId) {
     target.constraints.avoidRecipeIds = [...new Set([...target.constraints.avoidRecipeIds, meal.recipeId])]
   }

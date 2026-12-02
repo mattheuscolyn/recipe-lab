@@ -308,7 +308,21 @@ function ratingScore(request: PlanningRequest, recipeId: string) {
   return rating == null ? 0 : [-30_000, -12_000, 0, 4_000, 8_000][rating - 1]
 }
 
-function practicalMealPenalty(routes: RealizedRoute[], requirements: Map<string, PlanningRequest['mealRequirements'][number]>) {
+const mealStyle = new WeakMap<PlanningRequest['recipeSnapshot'][number], [string | undefined, string | undefined]>()
+
+function knownMealStyle(recipe: PlanningRequest['recipeSnapshot'][number]) {
+  let style = mealStyle.get(recipe)
+  if (!style) {
+    const title = recipe.identity.title.toLowerCase()
+    const main = title.match(/\b(chicken|turkey|beef|pork|fish|salmon|cod|tuna|shrimp|tofu|black beans?|lentils?|chickpeas?|eggs?)\b/)?.[1]
+    const preparation = title.match(/\b(stir[- ]fry|soup|bake|roast(?:ed)?|chilled|grill(?:ed)?|simmered|salad|sheet[- ]pan)\b/)?.[1]
+    style = [main?.replace(/^(salmon|cod|tuna)$/, 'fish'), preparation?.replace(/ /g, '-')]
+    mealStyle.set(recipe, style)
+  }
+  return style
+}
+
+function practicalMealPenalty(routes: RealizedRoute[], requirements: Map<string, PlanningRequest['mealRequirements'][number]>, recipes: Map<string, PlanningRequest['recipeSnapshot'][number]>) {
   const lunches = new Map<string, string>()
   const dinners = new Map<string, string>()
   const cooked = routes.filter(({ batch }) => batch !== null)
@@ -320,6 +334,15 @@ function practicalMealPenalty(routes: RealizedRoute[], requirements: Map<string,
     }
   }
   const sameDay = [...lunches].filter(([date, recipe]) => dinners.get(date) === recipe).length
+  const orderedDinners = [...dinners].sort(([left], [right]) => left.localeCompare(right))
+  const stylePenalty = orderedDinners.reduce((sum, [date, id], index) => {
+    const recipe = recipes.get(id)
+    if (!recipe) return sum
+    const style = knownMealStyle(recipe)
+    const related = [lunches.get(date), orderedDinners[index - 1]?.[1]].flatMap((other) => other && other !== id && recipes.has(other) ? [knownMealStyle(recipes.get(other)!)] : [])
+    return sum + related.reduce((penalty, other) => penalty + (style[0] && style[0] === other[0] ? 2_200 : 0)
+      + (style[1] && style[1] === other[1] ? 1_500 : 0), 0)
+  }, 0)
   // Walk the requested lunch slots, including any that are still unassigned.
   const lunchDates = [...requirements.values()].filter(({ meal, status }) => meal === 'lunch' && status !== 'skipped').map(({ date }) => date).sort()
   const longRepeats = lunchDates.filter((date, index) => {
@@ -328,7 +351,7 @@ function practicalMealPenalty(routes: RealizedRoute[], requirements: Map<string,
   }).length
   const repeatBatches = cooked.length - new Set(cooked.map(({ recipeId }) => recipeId)).size
   const surplus = cooked.reduce((total, route) => total + route.remainder, 0)
-  return sameDay * 24_000 + longRepeats * 13_000 + repeatBatches * 8_000 + cooked.length * 1_400 + surplus * 3_000
+  return sameDay * 24_000 + longRepeats * 13_000 + repeatBatches * 8_000 + cooked.length * 1_400 + surplus * 3_000 + stylePenalty
 }
 
 function planScore(request: PlanningRequest, routes: RealizedRoute[], recent: Set<string>, basketPenalty = 0): z.infer<typeof scoreSchema> {
@@ -363,7 +386,7 @@ function planScore(request: PlanningRequest, routes: RealizedRoute[], recent: Se
   // A batch receives one recency penalty, even when it intentionally feeds multiple meals.
   const householdScore = routes.reduce((sum, route) => sum + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0), 0)
   const prepAdvantage = request.practicalPrep ? routes.reduce((sum, route) => sum + (route.cookingWindowId === 'cooking-window-sunday-prep' ? 500 * route.allocations.length : route.pattern === 'dedicated-prep' ? -500 : 0) + (route.pattern === 'prior-meal-leftovers' ? 600 : 0), 0) : 0
-  const practicalPenalty = request.practicalPrep ? practicalMealPenalty(routes, requirementById) : 0
+  const practicalPenalty = request.practicalPrep ? practicalMealPenalty(routes, requirementById, recipeById) : 0
   const total = coveredRequirements * 100_000 + distinctDinners * 10_000 + preferredMealCount * 2_000 + likedMealCount * 2_000 - dislikedMealCount * 50_000 - dinnerRepeatCount * 1_000 - consecutiveDinnerRepeatCount * 4_000 - breakfastRepeatCount * 25 - activeCookingMinutes * 5 + pantryMatchedRequirementCount * 10 + useSoon * 400 - plannedRemainder * 20 + householdScore + prepAdvantage - practicalPenalty - basketPenalty
   return { total, coveredRequirements, distinctDinners, preferredMealCount, likedMealCount, dislikedMealCount, dinnerRepeatCount, consecutiveDinnerRepeatCount, breakfastRepeatCount, activeCookingMinutes, pantryMatchedRequirementCount, plannedRemainder }
 }
@@ -409,8 +432,9 @@ function routeOrderingScore(request: PlanningRequest, route: RealizedRoute, stat
   const inventoryReuse = route.pattern === 'prepared-inventory' ? 30_000 : 0
   const recipe = request.pantry.length ? request.recipeSnapshot.find(({ identity }) => identity.recipeId === route.recipeId && identity.revisionId === route.recipeRevisionId) : undefined
   const useSoon = recipe ? pantryReuse(request, route, recipe).useSoon : 0
+  const recipes = new Map(request.recipeSnapshot.map((item) => [item.identity.recipeId, item]))
   const practicalPenalty = request.practicalPrep
-    ? practicalMealPenalty([...state.routes, route], requirements) - practicalMealPenalty(state.routes, requirements)
+    ? practicalMealPenalty([...state.routes, route], requirements, recipes) - practicalMealPenalty(state.routes, requirements, recipes)
     : 0
   const coverageWeight = request.practicalPrep ? 16_000 : 100_000
   return route.allocations.length * coverageWeight + variety + acceptance + batchReuse + inventoryReuse - practicalPenalty + useSoon * 400 - dislike - route.activeMinutes * 5 - route.remainder * 20 + ratingScore(request, route.recipeId) * route.allocations.length - (recent.has(route.recipeId) ? 16_000 : 0)
@@ -470,6 +494,33 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
   let completeSolutionsEvaluated = 0
   let completeSolutionLimitReached = false
   let backtrackCount = 0
+
+  // Find one feasible complete plan before ranking alternatives. Use the most
+  // constrained open meal first and no ranking shortlist or pricing in this pass.
+  // This avoids spending the ranking budget on permutations of easy dinners.
+  let feasibilityNodes = 0
+  const findComplete = (state: SearchState): SearchState | null => {
+    if (++feasibilityNodes > Math.max(2_000, options.maxSearchNodes)) return null
+    const open = required.filter(({ mealRequirementId }) => !state.covered.has(mealRequirementId))
+    if (!open.length) return state
+    const next = open.map(({ mealRequirementId }) => (routesByRequirement.get(mealRequirementId) ?? [])
+      .filter((route) => routeCompatible(request, route, state))).sort((a, b) => a.length - b.length)[0]
+    const candidates = next.map((route) => ({ route, score: routeOrderingScore(request, route, state, recent) }))
+      .sort((a, b) => b.route.allocations.length - a.route.allocations.length || b.score - a.score || a.route.routeId.localeCompare(b.route.routeId))
+    for (const { route } of candidates) {
+      const found = findComplete({ routes: [...state.routes, route], covered: new Set([...state.covered, ...route.allocations.map(({ mealRequirementId }) => mealRequirementId)]) })
+      if (found) return found
+      if (feasibilityNodes > Math.max(2_000, options.maxSearchNodes)) break
+    }
+    return null
+  }
+  if (request.practicalPrep && required.every(({ mealRequirementId }) => routesByRequirement.get(mealRequirementId)?.length)) {
+    const complete = findComplete(best)
+    if (complete) {
+      best = complete
+      bestScore = planScore(request, complete.routes, recent, basketPenalty(complete.routes))
+    }
+  }
 
   const visit = (state: SearchState, solutionLimit = options.maxCompleteSolutions) => {
     if (nodesVisited >= options.maxSearchNodes) { exhausted = true; return }
@@ -548,7 +599,19 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
     })
     inventory.blockers.get(requirement.mealRequirementId)?.forEach((code) => blockers.set(code, (blockers.get(code) ?? 0) + 1))
     if (routeLimitReached) blockers.set('route-enumeration-limit-reached', 1)
-    if (!blockers.size) blockers.set(exhausted ? 'search-limit-exhausted' : 'no-eligible-route', 1)
+    if (!blockers.size) {
+      const hasEligibleRoute = Boolean(routesByRequirement.get(requirement.mealRequirementId)?.length)
+      const storedLunch = requirement.meal === 'lunch' && !requirement.constraints.allowLunchCooking
+      const hasReviewedService = request.recipeSnapshot.some((recipe) =>
+        recipe.suitability.storageModes.length &&
+        (recipe.mealRoles.primary.includes('lunch') || recipe.mealRoles.primary.includes('dinner')) &&
+        !requirement.constraints.avoidRecipeIds.includes(recipe.identity.recipeId) &&
+        (['refrigerated-leftover', 'frozen-leftover'] as const).some((service) =>
+          inventoryServiceAllowed(request, recipe.identity.recipeId, recipe.identity.revisionId, requirement, service)))
+      blockers.set(!hasEligibleRoute && storedLunch
+        ? hasReviewedService ? 'no-reviewed-lunch-fits-window' : 'no-reviewed-stored-lunch'
+        : hasEligibleRoute && (exhausted || feasibilityNodes > Math.max(2_000, options.maxSearchNodes)) ? 'search-limit-exhausted' : 'no-eligible-route', 1)
+    }
     return { mealRequirementId: requirement.mealRequirementId, blockers: [...blockers].map(([code, count]) => ({ code, count })).sort((left, right) => right.count - left.count || left.code.localeCompare(right.code)) }
   })
   const complete = unmetRequirements.length === 0
