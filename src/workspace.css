@@ -477,3 +477,26 @@
 
 .app-shell .initial-prep-fields { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem .75rem; min-width: 0; }
 .app-shell .initial-prep-fields .field-hint { flex-basis: 100%; margin: 0; }
+
+.app-shell .generated-week { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); overflow: visible; gap: 1rem; }
+.app-shell .generated-week > article { min-width: 0; }
+.app-shell .generated-meal select { max-width: 100%; }
+.app-shell .show-skipped { display: flex; align-items: center; gap: .5rem; margin: 1rem 0; }
+.app-shell .planning-details { margin-block: 1rem; }
+.app-shell .planning-details > summary,
+.app-shell .saved-meal-actions summary { cursor: pointer; color: var(--moss); }
+.app-shell .planning-details .why-plan { display: block; }
+.app-shell .grocery-department { min-width: 0; }
+.app-shell .grocery-department h2 { margin: 1.3rem 0 .6rem; }
+.app-shell .grocery-ingredient { background: var(--cream); border: 1px solid var(--line); border-radius: .7rem; margin-bottom: .6rem; padding: .75rem; }
+.app-shell .grocery-ingredient h3 { margin: 0 0 .45rem; }
+.app-shell .grocery-ingredient article { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); align-items: start; gap: .6rem 1rem; }
+.app-shell .grocery-ingredient article + article { border-top: 1px solid var(--line); margin-top: .65rem; padding-top: .65rem; }
+.app-shell .grocery-ingredient article.checked .grocery-check strong { text-decoration: line-through; }
+.app-shell .grocery-ingredient .coverage-grid { grid-column: 2; grid-row: 1 / span 2; }
+.app-shell .grocery-ingredient .grocery-packages { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 720px) {
+  .app-shell .generated-week { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .grocery-ingredient article { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .grocery-ingredient .coverage-grid { grid-column: 1; grid-row: auto; }
+}

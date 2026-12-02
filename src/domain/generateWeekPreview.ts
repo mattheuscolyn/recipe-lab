@@ -127,7 +127,8 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
         ? [{ cookingWindowId: `cooking-window-${date}-breakfast`, start: localDateTimeToIso(date, '06:30', configuration.timeZone), end: localDateTimeToIso(date, '08:00', configuration.timeZone), maxActiveMinutes: 25 }] : []),
       ...(cookLunchAtHome ? [{ cookingWindowId: `cooking-window-${date}-lunch`, start: localDateTimeToIso(date, '11:00', configuration.timeZone), end: localDateTimeToIso(date, '12:00', configuration.timeZone), maxActiveMinutes: 30 }] : []),
       ...(configuration.mode === 'demo' || !configuration.officeLunches ? [{ cookingWindowId: `cooking-window-${date}-prep`, start: localDateTimeToIso(date, '14:00', configuration.timeZone), end: localDateTimeToIso(date, '17:00', configuration.timeZone), maxActiveMinutes: 60 }] : []),
-      { cookingWindowId: `cooking-window-${date}-dinner`, start: localDateTimeToIso(date, '17:00', configuration.timeZone), end: localDateTimeToIso(date, '19:00', configuration.timeZone), maxActiveMinutes: configuration.maxDinnerActiveMinutes },
+      ...(!initialPrep || mealRequirements.some((meal) => meal.date === date && meal.meal === 'dinner' && meal.status !== 'skipped')
+        ? [{ cookingWindowId: `cooking-window-${date}-dinner`, start: localDateTimeToIso(date, '17:00', configuration.timeZone), end: localDateTimeToIso(date, '19:00', configuration.timeZone), maxActiveMinutes: configuration.maxDinnerActiveMinutes }] : []),
     ]),
   ]
   const lockedChoices = mealRequirements.flatMap((requirement) => {
@@ -169,7 +170,7 @@ export function buildGenerateWeekPreviewRequest(configuration: GenerateWeekPrevi
       }}).filter(({ recipeId }) => recipeById.has(recipeId)),
     },
     lockedChoices,
-    officeLunchPolicy: { enabled: configuration.officeLunches, maxAssembly: configuration.allowOfficeAssembly ? 'any' : 'none', requireReheatingSuitable: true, allowIntrusiveOdors: false, allowRiceBased: configuration.allowOfficeRice ?? false },
+    officeLunchPolicy: { enabled: configuration.officeLunches, maxAssembly: configuration.allowOfficeAssembly ? 'simple' : 'none', requireReheatingSuitable: true, allowIntrusiveOdors: false, allowRiceBased: configuration.allowOfficeRice ?? false },
   })
 }
 

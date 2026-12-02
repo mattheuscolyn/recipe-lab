@@ -1,5 +1,5 @@
-import { formatKitchenQuantity } from '../domain/units'
-import { estimateBatchNutrition } from '../domain/batchNutrition'
+import { groceryQuantity } from '../domain/groceryDisplay'
+import { estimateMealCalories } from '../domain/batchNutrition'
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { activeCloudAccount, appStorage, usingCloudStorage } from '../cloud/storage'
 import type { WeeklyOperations } from '../domain/weeklyOperations';
@@ -33,8 +33,9 @@ import { pinOtherMealChoices, preservedOtherMeals } from "../domain/savedWeekEdi
 import { MealFeedback } from "./MealFeedback";
 import { HouseholdPrepReview } from "./HouseholdPrepReview";
 import { PrepChecklist } from "./PrepChecklist";
-import { applyHouseholdPrepReviews, loadPrepReviews } from "../domain/householdPrepReview";
+import { applyHouseholdPrepReviews, loadPrepReviews, resolvePrepReviews } from "../domain/householdPrepReview";
 import type { PersonalDataV3 } from "../domain/personalDataV3";
+import { MealRecipeChoice } from "./MealRecipeChoice";
 import {
   commitAcceptedWeekPlan,
   exportAcceptedWeekPlanBackup,
@@ -56,6 +57,19 @@ const friendly = (
     new Date(`${date}T12:00:00.000Z`),
   );
 const requirementKey = (date: string, meal: MealKind) => `${date}-${meal}`;
+const blockerMessage = (code?: string) => {
+  switch (code) {
+    case "no-reviewed-stored-lunch": return "No reviewed lunch fits your office and storage settings. Review a recipe’s lunch suitability.";
+    case "no-reviewed-lunch-fits-window": return "No reviewed lunch fits the available cooking and storage windows. Try an earlier prep window.";
+    case "search-limit-exhausted": return "This meal could not be fitted around the other meals. Choose a recipe or adjust the prep window.";
+    case "no-eligible-route": return "No recipe meets this meal’s settings and available cooking times.";
+    case "cooking-conflict":
+    case "cooking-window-capacity-exceeded": return "The available cooking time is already needed for other meals. Try a longer or earlier prep window.";
+    case "office-suitability-review-required": return "Review this dish’s storage, reheating and office suitability before planning it for lunch.";
+    case "office-assembly-not-allowed": return "This dish needs more assembly than your office lunch settings allow.";
+    default: return "This meal conflicts with the current recipe or timing settings.";
+  }
+};
 const serviceLabel = (service: WeekDraft["meals"][number]["service"]) =>
   service === "fresh"
     ? "Fresh"
@@ -118,6 +132,8 @@ export function GenerateWeekExperience({
   const [dinnerDays, setDinnerDays] = useState(settings.dinnerDays);
   const [lookbackDays, setLookbackDays] = useState(settings.lookbackDays);
   const [overrides, setOverrides] = useState<Record<string, MealOverride>>({});
+  const [showSkipped, setShowSkipped] = useState(false);
+  const prepControl = useRef<HTMLInputElement>(null);
   const [avoidedRecipeIds, setAvoidedRecipeIds] = useState(settings.avoidedRecipeIds);
   const [preferredRecipeIds, setPreferredRecipeIds] = useState(settings.preferredRecipeIds);
   const [householdVotes, setHouseholdVotes] = useState<
@@ -165,7 +181,8 @@ export function GenerateWeekExperience({
     () => curatedRecipes(personalLibrary),
     [personalLibrary],
   );
-  const reviewedPrep = useMemo(() => applyHouseholdPrepReviews(personalRecipes, prepReviews), [personalRecipes, prepReviews]);
+  const resolvedPrepReviews = useMemo(() => resolvePrepReviews(personalLibrary, prepReviews), [personalLibrary, prepReviews]);
+  const reviewedPrep = useMemo(() => applyHouseholdPrepReviews(personalRecipes, resolvedPrepReviews), [personalRecipes, resolvedPrepReviews]);
   const ingredients = useMemo(
     () => personalIngredientCatalog(personalLibrary, canonicalIngredients),
     [personalLibrary],
@@ -180,6 +197,7 @@ export function GenerateWeekExperience({
     [weekStart],
   );
 
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const configuration = (
     nextOverrides = overrides,
   ) => {
@@ -201,7 +219,7 @@ export function GenerateWeekExperience({
     lunchDays,
     dinnerDays,
     recentLookbackDays: lookbackDays,
-    historyAsOf: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
+    historyAsOf: today,
     recentMeals: [...history.meals, ...notes.recentMeals],
     ratings: {
       ...eatingPreferences(history.meals, Object.fromEntries(Object.entries(householdPreferences ?? currentPersonalData?.preferences ?? {}).map(([id, preference]) => [id, preference.personalRating])), []),
@@ -226,19 +244,20 @@ export function GenerateWeekExperience({
   const generate = (
     nextOverrides = overrides,
     targetedMealId?: string,
+    savedOverrides = nextOverrides,
   ) => {
     setGenerating(true);
     setError(null);
     window.setTimeout(async () => {
       try {
         const nextConfiguration = configuration(nextOverrides);
-        // Start new current and future drafts from available time. Saved edits
-        // and historical drafts retain their original scheduling windows.
-        const earliestCookingStart = !acceptedPlan && nextConfiguration.historyAsOf &&
+        // Start new current and future drafts from available time.
+        const earliestCookingStart = nextConfiguration.historyAsOf &&
             shiftIsoDate(weekStart, 6) >= nextConfiguration.historyAsOf
           ? new Date().toISOString()
           : undefined;
         const request = buildGenerateWeekPreviewRequest({ ...nextConfiguration, earliestCookingStart });
+        const savedConfiguration = savedOverrides === nextOverrides ? nextConfiguration : configuration(savedOverrides);
         const draft = await generateWeekDraftAsync({
           request: targetedMealId && result ? pinOtherMealChoices(request, result.draft, targetedMealId) : request,
           ingredients,
@@ -254,13 +273,13 @@ export function GenerateWeekExperience({
         if (targetedMealId && result && (!preservedOtherMeals(result.draft, draft, targetedMealId) || (nextOverrides[targetedMealId.replace(/^meal-requirement-/, "")]?.skipped !== true && !draft.meals.some((meal) => meal.mealRequirementId === targetedMealId && meal.status === "planned")))) {
           throw new Error("No feasible change keeps the other meals. Your draft is unchanged.");
         }
-        if (targetedMealId) setOverrides(nextOverrides);
+        if (targetedMealId) setOverrides(savedOverrides);
         focusNextDraft.current = !targetedMealId;
         setResult({
-          request,
+          request: savedOverrides === nextOverrides ? request : buildGenerateWeekPreviewRequest({ ...savedConfiguration, earliestCookingStart }),
           draft,
           configurationFingerprint:
-            generateWeekConfigurationFingerprint(nextConfiguration),
+            generateWeekConfigurationFingerprint(savedConfiguration),
         });
         setAcceptanceReview(null);
       } catch (caught) {
@@ -307,37 +326,13 @@ export function GenerateWeekExperience({
   const recent = visibleResult ? recentRecipeIds(visibleResult.request) : new Set<string>();
   const recentBatches = draft?.selectedRoutes.filter(({ recipeId }) => recent.has(recipeId)).length ?? 0;
   const plannedPortions = draft?.meals.reduce((sum, meal) => sum + (meal.status === "planned" ? meal.requestedPortions : 0), 0) ?? 0;
-  const calories = draft?.meals.flatMap((meal) => {
-    if (meal.status !== 'planned') return [];
-    const recipe = (visibleResult?.request.recipeSnapshot ?? catalog.recipes).find(({ identity }) =>
-      identity.recipeId === meal.recipeId && identity.revisionId === meal.recipeRevisionId);
-    if (recipe?.output.planningGuidance.inferredBatchBasis) {
-      const allocation = draft.allocations.find(({ allocationId }) => allocationId === meal.allocationId);
-      if (!allocation) return [];
-      const source = allocation.source;
-      const batch = source.kind === 'planned-batch'
-        ? draft.batches.find(({ batchId }) => batchId === source.batchId)
-        : currentPersonalData?.batches.find(({ batchId }) => batchId === currentPersonalData.preparedFoodLots.find(
-          ({ preparedFoodLotId }) => preparedFoodLotId === source.preparedFoodLotId)?.batchId);
-      if (!batch) return [];
-      const produced = (batch.actualOutput ?? batch.plannedOutput).amount;
-      const kcal = estimateBatchNutrition(recipe, batch.multiplier, produced)?.perPortion[0];
-      return kcal == null ? [] : [kcal * allocation.amount.amount];
-    }
-    const value = recipe?.nutrition.caloriesKcal.value;
-    const servings = recipe?.output.planningGuidance.sourceServingsPerMealPortion?.value;
-    return value != null && servings && recipe?.nutrition.basis === "source-serving" ? [value * servings * meal.requestedPortions] : [];
-  }) ?? [];
   const planned =
     draft?.meals.filter(({ status }) => status === "planned").length ?? 0;
   const required =
     draft?.meals.filter(({ status }) => status !== "skipped").length ?? 0;
-  const unresolvedLines =
-    draft?.groceryDemand.lines.filter(({ unresolved }) => unresolved).length ??
-    0;
-  const shoppingReady = Boolean(
-    draft?.status === "complete" && draft.shoppingReadiness.status === "ready",
-  );
+  const unresolvedLines = costs?.unknownQuantities ?? 0;
+  const missingPrices = costs?.missingPrices ?? 0;
+  const shoppingReady = !unresolvedLines && !draft?.groceryDemand.uncertainties.length;
   const pantryApplied =
     draft?.groceryDemand.lines.reduce(
       (sum, line) => sum + line.pantry.applied,
@@ -470,8 +465,8 @@ export function GenerateWeekExperience({
               <span>Sunday meal prep</span>
             </label>
             <label>
-              <input type="checkbox" checked={Boolean(initialPrepWindow)} onChange={(event) => setInitialPrepWindow(event.target.checked
-                ? { date: weekStart, start: '17:00', end: '18:00' } : undefined)}/>
+              <input ref={prepControl} type="checkbox" checked={Boolean(initialPrepWindow)} onChange={(event) => setInitialPrepWindow(event.target.checked
+                ? { date: today > weekStart ? today : weekStart, start: '17:00', end: '18:00' } : undefined)}/>
               <span>Set initial prep window</span>
             </label>
             {initialPrepWindow && <div className="initial-prep-fields">
@@ -519,11 +514,11 @@ export function GenerateWeekExperience({
               {!officeLunches ? <label><input type="checkbox" checked={cookLunchAtHome} onChange={(event) => setCookLunchAtHome(event.target.checked)}/><span>Cook fresh lunches at home</span></label> : null}
               {officeLunches ? <>
                 <label><input type="checkbox" checked={allowOfficeRice} onChange={(event) => setAllowOfficeRice(event.target.checked)}/> Allow reviewed rice lunches</label>
-                <label><input type="checkbox" checked={allowOfficeAssembly} onChange={(event) => setAllowOfficeAssembly(event.target.checked)}/> Allow assembly at the office</label>
+                <label><input type="checkbox" checked={allowOfficeAssembly} onChange={(event) => setAllowOfficeAssembly(event.target.checked)}/> Allow simple assembly at the office</label>
               </> : null}
               </div>
               {includedMeals.lunch && officeLunches && !reviewedPrep.assessments.length ? <p className="field-hint">For office lunches, review how each dish can be stored and served at work.</p> : null}
-              <HouseholdPrepReview recipes={personalRecipes} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
+              <HouseholdPrepReview recipes={personalRecipes} effectiveReviews={resolvedPrepReviews} onSaved={(reviews) => { setPrepReviews(reviews); setAcceptanceReview(null); }}/>
             </details>
             <details className="planner-option">
               <summary>Household tastes and exclusions</summary>
@@ -664,9 +659,8 @@ export function GenerateWeekExperience({
         <>
           <div className="draft-heading-row">
             <h2 className="draft-heading" tabIndex={-1} ref={draftHeading}>Review your week</h2>
-            <a className="inline-action" href="#generated-acceptance-title">Review &amp; save</a>
+            <a className="inline-action" href="#generated-acceptance-title">Save plan</a>
           </div>
-          {draft.cookEvents.length && !(acceptedPlan?.current.draft.proposalId === draft.proposalId && acceptedPlan.current.draft.selectedRoutes.length === draft.selectedRoutes.length && draft.selectedRoutes.every((route, index) => route.routeId === acceptedPlan.current.draft.selectedRoutes[index].routeId && route.recipeRevisionId === acceptedPlan.current.draft.selectedRoutes[index].recipeRevisionId)) ? <PrepChecklist request={visibleResult.request} draft={draft}/> : null}
           <div
             className={`draft-summary ${draft.status}`}
             aria-label="Generated draft summary"
@@ -702,16 +696,11 @@ export function GenerateWeekExperience({
               ).length === 1
                 ? ""
                 : "s"}{" "}
-              ·{" "}
-              {draft.search.exhausted || draft.search.routeLimitReached
-                ? "Best plan found within the search limit."
-                : "Plan search finished."}
             </p>
             {draft.score.plannedRemainder > 1e-9 && <p>Some cooked food is unallocated. See the prep checklist for batch amounts and handling.</p>}
-            {costs?.priced ? <p>Estimated priced-items checkout ${costs.checkout.toFixed(2)} after pantry · {costs.unpriced} unpriced or unresolved{!costs.unpriced && draft.status === "complete" && plannedPortions ? ` · $${(costs.checkout / plannedPortions).toFixed(2)} per portion` : ""}.</p> : costs?.unpriced ? <p>No usable prices for this draft. {costs.unpriced} grocery lines need pricing or quantity review.</p> : null}
+            {costs?.priced ? <p>{costs.unpriced || required > planned ? "Known-price subtotal" : "Estimated checkout"} ${costs.checkout.toFixed(2)} after pantry{!costs.unpriced && required === planned && plannedPortions ? ` · $${(costs.checkout / plannedPortions).toFixed(2)} per portion` : ""}.</p> : costs?.unpriced ? <p>No usable prices for this draft.</p> : null}
             {costs?.priced ? <p>From observed prices: ${costs.checkoutBySource.observed.toFixed(2)} · From sample estimates: ${costs.checkoutBySource.sample.toFixed(2)}{costs.checkoutBySource.imported ? ` · Other recorded prices: $${costs.checkoutBySource.imported.toFixed(2)}` : ""}.</p> : null}
             <p>{draft.groceryDemand.lines.filter((line) => line.pantry.applied > 0).length} grocery lines use pantry stock · {recentBatches} selections repeat a recipe from the last {visibleResult?.request.recentLookbackDays ?? 28} days.</p>
-            <p>{calories.length ? `${Math.round(calories.reduce((sum, value) => sum + value, 0))} reported kcal across ${calories.length} of ${planned} meals` : "Calories unavailable for the proposed meals"} · {draft.cookEvents.filter((event) => new Intl.DateTimeFormat("en", { weekday: "short", timeZone }).format(new Date(event.intendedAt)) === "Sun").length} Sunday cook sessions.</p>
           </div>
           <div
             className={`shopping-readiness ${shoppingReady ? "ready" : "review"}`}
@@ -722,16 +711,14 @@ export function GenerateWeekExperience({
                 : "Meal plan incomplete"}
             </strong>
             <span>
-              {shoppingReady
-                ? "Shopping quantities are ready to use."
-                : `${unresolvedLines} unresolved line${unresolvedLines === 1 ? "" : "s"} and ${draft.groceryDemand.uncertainties.length} shopping uncertaint${draft.groceryDemand.uncertainties.length === 1 ? "y" : "ies"} remain. Review unresolved items before shopping.`}
+              {required - planned} open meals · {unresolvedLines} grocery quantities to review · {missingPrices} missing prices
             </span>
           </div>
           <section
             className="generated-week"
             aria-label="Generated meal calendar"
           >
-            {dates.map((date) => (
+            {dates.filter((date) => showSkipped || draft.meals.some((item) => item.date === date && item.status !== "skipped")).map((date) => (
               <article key={date}>
                 <header>
                   <span>{friendly(date, { weekday: "short" })}</span>
@@ -744,11 +731,13 @@ export function GenerateWeekExperience({
                     (candidate) =>
                       candidate.date === date && candidate.meal === meal,
                   )!;
+                  if (item.status === "skipped" && !showSkipped) return null;
                   const recipe = item.recipeId
                     ? recipeById.get(item.recipeId)
                     : null;
                   const side = recipe && suggestedMealSide(recipe);
                   const override = overrides[requirementKey(date, meal)] ?? {};
+                  const estimate = estimateMealCalories(recipe, item, draft, currentPersonalData);
                   return (
                     <div className={`generated-meal ${item.status}`} key={meal}>
                       <div>
@@ -775,15 +764,17 @@ export function GenerateWeekExperience({
                         <>
                           <strong>Unfilled</strong>
                           <small>
-                            {draft.unmetRequirements
-                              .find(
-                                ({ mealRequirementId }) =>
-                                  mealRequirementId === item.mealRequirementId,
-                              )
-                              ?.blockers.slice(0, 2)
-                              .map(({ code }) => code.replaceAll("-", " "))
-                              .join(" · ") || "No eligible route"}
+                            {blockerMessage(draft.unmetRequirements.find(({ mealRequirementId }) =>
+                              mealRequirementId === item.mealRequirementId)?.blockers[0]?.code)}
                           </small>
+                          {meal === "lunch" && <button type="button" onClick={() => {
+                            const control = prepControl.current;
+                            const disclosure = control?.closest("details");
+                            if (disclosure) disclosure.open = true;
+                            control?.focus();
+                          }}>Adjust prep window</button>}
+                          {!override.lockedRecipeId && <MealRecipeChoice label={`${date} ${meal}`} meal={meal} recipes={visibleResult.request.recipeSnapshot}
+                            onChoose={(recipeId) => generate({ ...overrides, [requirementKey(date, meal)]: { ...override, lockedRecipeId: recipeId } }, item.mealRequirementId, overrides)}/>}
                           <button
                             type="button"
                             onClick={() =>
@@ -803,10 +794,11 @@ export function GenerateWeekExperience({
                             {item.requestedPortions === 1 ? "" : "s"} ·{" "}
                             {serviceLabel(item.service)}
                           </small>
+                          <small>{estimate ? `≈${Math.round(estimate.kcal)} kcal for this meal${estimate.inferred ? " · inferred nutrition basis" : ""}` : "Meal calories unavailable"}</small>
                           {side && <small>Optional side for a heartier meal: {side}.</small>}
                           {item.recipeId ? <MealFeedback key={item.recipeId} mealId={item.mealRequirementId} recipeId={item.recipeId} onChange={() => setDraftFeedbackRevision((revision) => revision + 1)}/> : null}
                           <div className="generated-actions">
-                            <button
+                            <details><summary>More actions</summary><button
                               type="button"
                               aria-pressed={Boolean(override.lockedRecipeId)}
                               onClick={() =>
@@ -814,13 +806,14 @@ export function GenerateWeekExperience({
                                   lockedRecipeId: override.lockedRecipeId
                                     ? null
                                     : item.recipeId,
-                                })
+                                }, true)
                               }
                             >
                               {override.lockedRecipeId ? "Unlock" : "Lock"}
-                            </button>
+                            </button></details>
                             <button
                               type="button"
+                              disabled={Boolean(override.lockedRecipeId)}
                               onClick={() =>
                                 updateMeal(
                                   date,
@@ -838,10 +831,11 @@ export function GenerateWeekExperience({
                                 )
                               }
                             >
-                              Try another
+                              Swap
                             </button>
                             <button
                               type="button"
+                              disabled={Boolean(override.lockedRecipeId)}
                               onClick={() =>
                                 updateMeal(
                                   date,
@@ -862,6 +856,7 @@ export function GenerateWeekExperience({
                           <input
                             aria-label={`${date} ${meal} portions`}
                             type="number"
+                            disabled={Boolean(override.lockedRecipeId)}
                             min="1"
                             max="12"
                             value={override.portions ?? item.requestedPortions}
@@ -882,6 +877,10 @@ export function GenerateWeekExperience({
               </article>
             ))}
           </section>
+          <label className="show-skipped"><input type="checkbox" checked={showSkipped} onChange={(event) => setShowSkipped(event.target.checked)}/> Show skipped meals</label>
+          {draft.cookEvents.length ? <PrepChecklist request={visibleResult.request} draft={draft}/> : null}
+          <details className="planning-details" id="draft-groceries">
+          <summary>View draft grocery list and cooking details</summary>
           <div className="draft-details">
             <section>
               <p className="eyebrow">Cooking schedule</p>
@@ -929,12 +928,12 @@ export function GenerateWeekExperience({
                   </strong>
                   <span>
                     {line.pantry.toBuy === null
-                      ? `${formatKitchenQuantity(line.pantry.knownToBuy, line.unit, line.contributions.some(({ approximate }) => approximate))} known + unresolved`
-                      : `${formatKitchenQuantity(line.pantry.toBuy, line.unit, line.contributions.some(({ approximate }) => approximate))} to buy`}
+                      ? `${groceryQuantity(line.canonicalIngredientId, line.pantry.knownToBuy, line.unit, line.contributions.some(({ approximate }) => approximate))} known + unresolved`
+                      : `${groceryQuantity(line.canonicalIngredientId, line.pantry.toBuy, line.unit, line.contributions.some(({ approximate }) => approximate))} to buy`}
                   </span>
                   <small>
                     {line.pantry.applied
-                      ? `${formatKitchenQuantity(line.pantry.applied, line.unit, line.contributions.some(({ approximate }) => approximate))} deducted from pantry · `
+                      ? `${groceryQuantity(line.canonicalIngredientId, line.pantry.applied, line.unit, line.contributions.some(({ approximate }) => approximate))} deducted from pantry · `
                       : ""}
                     {line.contributions.length} batch contribution
                     {line.contributions.length === 1 ? "" : "s"}
@@ -948,7 +947,8 @@ export function GenerateWeekExperience({
               ) : null}
             </section>
           </div>
-          <section className="why-plan">
+          <details className="why-plan">
+            <summary>Why these recipes were chosen</summary>
             <div>
               <p className="eyebrow">Why this draft</p>
               <h3>Recommendations stay explainable.</h3>
@@ -989,7 +989,8 @@ export function GenerateWeekExperience({
                 </details>
               ) : null}
             </div>
-          </section>
+          </details>
+          </details>
           {draft.unmetRequirements.length ? (
             <section className="unmet-panel">
               <p className="eyebrow">Why slots remain open</p>
@@ -1010,7 +1011,7 @@ export function GenerateWeekExperience({
                       {item.blockers
                         .slice(0, 3)
                         .map(
-                          ({ code }) => code.replaceAll("-", " "),
+                          ({ code }) => blockerMessage(code),
                         )
                         .join(" · ")}
                     </span>
