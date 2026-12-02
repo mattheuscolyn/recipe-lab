@@ -59,3 +59,9 @@ Reviewed yolks and explicitly beaten eggs can be measured for fractional batches
 when other whole-item requirements still fit. Cooking keeps the scaled amount.
 Grocery demand rounds the eggs to crack per batch before package pricing.
 Checkout subtotals preserve observed, sample and other recorded price amounts.
+
+## Household nutrition basis and planning portions
+
+Personal recipe revisions may include an optional `inferredBatchBasis` with the publisher yield bounds, inferred nutrition serving count, confidence, portion role, and optional original-batch volume in cups. The publisher per-serving metrics and the household planning yield remain separate. Existing revisions without this optional field retain their previous behavior and schema version.
+
+New revisions with this basis use planning portions as their batch output and leave original ingredient quantities unchanged. Multiplying the publisher values by the inferred count gives original-batch nutrition. The cooking multiplier applies to both ingredients and nutrition. Divide scaled nutrition by the planning portions produced. Grocery purchases round to whole packages after calculating ingredient demand.

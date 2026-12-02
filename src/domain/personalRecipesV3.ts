@@ -11,6 +11,7 @@ import {
 import { adaptRecipeV2ToDraftV3 } from "./recipeV3Migration";
 import {
   computeRecipeV3Readiness,
+  inferredBatchBasisSchema,
   recipeV3Schema,
   type RecipeV3,
 } from "./recipeV3";
@@ -28,6 +29,7 @@ export const personalRecipeInputSchema = z
     description: z.string().trim().min(1).max(500),
     sourceUrl: z.url().nullable().default(null),
     reportedNutrition: sourceNutritionSchema.optional(),
+    inferredBatchBasis: inferredBatchBasisSchema.optional(),
     reportedTimes: z.object({ prepMinutes: z.number().int().nonnegative().nullable(), cookMinutes: z.number().int().nonnegative().nullable(), totalMinutes: z.number().int().nonnegative().nullable() }).optional(),
     notes: z.string().trim().max(2000).default(""),
     storageNotes: z.string().trim().max(1000).default(""),
@@ -56,6 +58,9 @@ export const personalRecipeInputSchema = z
     updatedAt: z.iso.datetime(),
   })
   .superRefine((input, context) => {
+    if (input.inferredBatchBasis && !input.reportedNutrition) {
+      context.addIssue({ code: 'custom', path: ['inferredBatchBasis'], message: 'An inferred batch basis needs publisher nutrition per serving.' })
+    }
     if (input.reportedNutrition && (!input.sourceUrl || !Object.keys(input.reportedNutrition).length)) {
       context.addIssue({ code: 'custom', path: ['reportedNutrition'], message: 'Source nutrition requires values and a linked recipe with confirmed per-serving basis.' })
     }
@@ -352,7 +357,7 @@ export function buildPersonalRecipeRevision(
     base.source.evidence.push({
       evidenceId: nutritionId, kind: 'publisher-nutrition-panel',
       sourceUrl: recipeSourceUrl(input.sourceUrl).href, capturedAt: input.updatedAt,
-      sourceLabel: 'Publisher nutrition per serving, transcribed and basis confirmed by household',
+      sourceLabel: 'Publisher nutrition per serving transcribed by the household',
       confidence: 'reported', reviewerNote: null,
     });
     const metric = (key: keyof NonNullable<PersonalRecipeInput['reportedNutrition']>) => {
@@ -397,6 +402,21 @@ export function buildPersonalRecipeRevision(
     adequacyNote: "Household confirmed one source serving as one meal portion.",
     sideSuggestionRefs: [],
   };
+  if (input.inferredBatchBasis) {
+    const basis = input.inferredBatchBasis;
+    base.output.kind = 'fixed-portions';
+    base.output.sourceYield = {
+      amount: basis.sourceYieldMin === basis.sourceYieldMax ? basis.sourceYieldMin : null,
+      range: basis.sourceYieldMin === basis.sourceYieldMax ? null : { min: basis.sourceYieldMin, max: basis.sourceYieldMax },
+      unit: 'servings',
+      label: basis.sourceYieldMin === basis.sourceYieldMax ? `${basis.sourceYieldMin} publisher servings` : `${basis.sourceYieldMin}–${basis.sourceYieldMax} publisher servings`,
+      evidenceIds: [evidenceId],
+    };
+    base.output.sourceServing = { servingsPerRecipe: null, servingSize: null, servingLabel: 'Publisher nutrition is per serving', evidenceIds: [evidenceId] };
+    base.output.planningGuidance.inferredBatchBasis = basis;
+    base.output.planningGuidance.adequacyNote = `Household-approved ${input.servings} ${basis.portionRole} portions per original batch.`;
+    base.output.scaling.note = 'Scale original ingredient quantities together. Measure partial cans or cloves as needed; shopping rounds packages separately.';
+  }
   base.components.forEach((component) => {
     component.evidenceIds = [evidenceId];
   });
@@ -437,7 +457,7 @@ export function buildPersonalRecipeRevision(
       ? ("continuous" as const)
       : ("periodic" as const),
   );
-  base.mealRoles.primary = [...input.mealRoles];
+  base.mealRoles.primary = input.inferredBatchBasis?.portionRole === 'side' ? ['side'] : [...input.mealRoles];
   base.suitability = {
     reviewState: "unknown",
     prepareAhead: {

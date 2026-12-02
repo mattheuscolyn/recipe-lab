@@ -1,4 +1,6 @@
 import { isSelectableIngredient, suspiciousIngredientName } from '../domain/ingredientNames'
+import { estimateBatchNutrition } from '../domain/batchNutrition'
+import { loadPrepReviews, savePrepReviews } from '../domain/householdPrepReview'
 import { convertQuantity, ingredientForVariant } from '../domain/units'
 import { ActionMenu } from './ActionMenu';
 import { RecipeThumbnail } from './RecipeThumbnail';
@@ -17,6 +19,7 @@ import {
   removePersonalRecipe,
   savePersonalRecipeRevision,
   type PersonalRecipeLibrary,
+  type PersonalRecipeInput,
 } from "../domain/personalRecipesV3";
 import type { MealKind } from "../domain/generateWeekPreview";
 import type { UnitCode } from "../domain/catalog";
@@ -55,6 +58,7 @@ const newRow = (): Row => ({
   optional: false,
   originalText: null,
 });
+type BatchBasis = NonNullable<PersonalRecipeInput['inferredBatchBasis']>;
 
 export function PersonalRecipeForm({
   library,
@@ -87,6 +91,7 @@ export function PersonalRecipeForm({
   const [sourceJson, setSourceJson] = useState("");
   const [nutrients, setNutrients] = useState<SourceNutrition>({});
   const [nutritionConfirmed, setNutritionConfirmed] = useState(false);
+  const [batchBasis, setBatchBasis] = useState<BatchBasis>();
   const [reportedTimes, setReportedTimes] = useState<{ prepMinutes: number | null; cookMinutes: number | null; totalMinutes: number | null }>();
   const [readingSource, setReadingSource] = useState(false);
   const sourceAttempt = useRef(0);
@@ -128,6 +133,7 @@ export function PersonalRecipeForm({
     setReportedTimes(undefined);
     setNutrients({});
     setNutritionConfirmed(false);
+    setBatchBasis(undefined);
     setInPlan(true);
     setPhotoFile(null);
     setPhotoCredit("");
@@ -160,6 +166,7 @@ export function PersonalRecipeForm({
     setReportedTimes(active.reportedTimes);
     setNutrients(active.reportedNutrition ?? {});
     setNutritionConfirmed(Boolean(active.reportedNutrition));
+    setBatchBasis(active.inferredBatchBasis);
     setTitle(active.title);
     setDescription(active.description);
     setSourceUrl(active.sourceUrl ?? "");
@@ -235,6 +242,7 @@ export function PersonalRecipeForm({
           description,
           sourceUrl: referenceUrl,
           ...(nutritionConfirmed ? { reportedNutrition: nutrients } : {}),
+          ...(batchBasis ? { inferredBatchBasis: batchBasis } : {}),
           ...(reportedTimes ? { reportedTimes } : {}),
           notes,
           storageNotes,
@@ -253,11 +261,20 @@ export function PersonalRecipeForm({
         },
         ingredientCatalog,
       );
-      setRecipeInCollection(personalRecipeId, inPlan, storage);
+      const updated = next.recipes.find((record) => record.personalRecipeId === personalRecipeId);
+      const updatedInput = updated?.revisions.find(({ recipe }) => recipe.identity.revisionId === updated.activeRevisionId)?.input;
+      // Portion metadata alone does not change the food or the approved handling.
+      if (batchBasis && updated && updatedInput && existing && prior &&
+        JSON.stringify([prior.title, prior.sourceUrl, prior.ingredients, prior.activeMinutes, prior.totalMinutes, prior.storageNotes, prior.mealRoles]) ===
+        JSON.stringify([updatedInput.title, updatedInput.sourceUrl, updatedInput.ingredients, updatedInput.activeMinutes, updatedInput.totalMinutes, updatedInput.storageNotes, updatedInput.mealRoles])) {
+        const review = loadPrepReviews().find(({ recipeId, revisionId }) => recipeId === personalRecipeId && revisionId === existing.activeRevisionId);
+        if (review) savePrepReviews([{ ...review, revisionId: updated.activeRevisionId }]);
+      }
+      setRecipeInCollection(personalRecipeId, inPlan && batchBasis?.portionRole !== 'side', storage);
       if (photo) saveRecipePhoto(personalRecipeId, photo, storage);
       onSaved(next);
       setMessage(
-        inPlan ? `${title} is ready for fresh-meal planning.` : `${title} was saved in My Recipes.`,
+        inPlan && batchBasis?.portionRole !== 'side' ? `${title} is ready for fresh-meal planning.` : `${title} was saved in My Recipes.`,
       );
       reset();
       setOpen(false);
@@ -389,7 +406,10 @@ export function PersonalRecipeForm({
             {library.recipes.map((record) => {
               const id = record.personalRecipeId;
               const recipe = recipes.find(({ identity }) => identity.recipeId === id)!;
-              const servings = recipe.output.sourceServing.servingsPerRecipe;
+              const guidance = recipe.output.planningGuidance;
+              const basis = guidance.inferredBatchBasis;
+              const servings = basis ? guidance.defaultMealPortions : recipe.output.sourceServing.servingsPerRecipe;
+              const estimate = basis && servings ? estimateBatchNutrition(recipe, 1, servings) : null;
               const minutes = recipe.effort.totalMinutes.value;
               return (
                 <article className="library-card" key={id}>
@@ -399,10 +419,17 @@ export function PersonalRecipeForm({
                       <h2>{recipe.identity.title}</h2>
                       <ul className="recipe-meta">
                         {minutes !== null ? <li>{minutes} min</li> : null}
-                        {servings !== null ? <li>{servings} {servings === 1 ? "serving" : "servings"}</li> : null}
+                        {servings !== null ? <li>{basis ? `${servings} ${basis.portionRole} planning portions` : `${servings} ${servings === 1 ? "serving" : "servings"}`}</li> : null}
                         <li className="recipe-roles">{recipe.mealRoles.primary.join(" / ")}</li>
                       </ul>
                       <span className="collection-state">{isInPlanningCollection(id) ? "In planning collection" : "Library only"}</span>
+                      {basis && servings && estimate && <details>
+                        <summary>Nutrition and yield</summary>
+                        <p>Publisher yield: {recipe.output.sourceYield.label}. Inferred nutrition basis: {basis.servings} servings per batch{basis.confidence === 'working-estimate' ? ' (lower-confidence working estimate)' : ' (household estimate)'}.</p>
+                        <p>{estimate.originalBatch.map((value, index) => value === null ? null : `${Number(value.toFixed(1))} ${['kcal', 'g protein', 'g carbs', 'g fat', 'g fiber'][index]}`).filter(Boolean).join(' · ')} per original batch</p>
+                        <p>{estimate.perPortion.map((value, index) => value === null ? null : `${Number(value.toFixed(1))} ${['kcal', 'g protein', 'g carbs', 'g fat', 'g fiber'][index]}`).filter(Boolean).join(' · ')} per planning portion</p>
+                        {basis.batchVolumeCups !== null && <p>{basis.batchVolumeCups} cups per original batch, approximately {Number((basis.batchVolumeCups / servings).toFixed(2))} cups per planning portion.</p>}
+                      </details>}
                     </div>
                   </header>
                   <div className="recipe-card-actions">
@@ -562,6 +589,24 @@ export function PersonalRecipeForm({
           }}/>
         </label>)}
         <label className="check-label"><input type="checkbox" disabled={!Object.keys(nutrients).length} checked={nutritionConfirmed} onChange={(event) => setNutritionConfirmed(event.target.checked)}/> I verified these are publisher values per serving</label>
+        <label className="check-label"><input type="checkbox" checked={Boolean(batchBasis)} disabled={!nutritionConfirmed && !batchBasis} onChange={(event) => setBatchBasis(event.target.checked ? {
+          servings, sourceYieldMin: servings, sourceYieldMax: servings, batchVolumeCups: null,
+          confidence: 'household-estimate', portionRole: 'main',
+        } : undefined)}/> Use an inferred nutrition batch basis</label>
+        {batchBasis && <fieldset>
+          <legend>Inferred batch basis and original yield</legend>
+          <p>The nutrition above is per publisher serving. Output portions are the household planning yield.</p>
+          {([['servings', 'Inferred nutrition servings per batch'], ['sourceYieldMin', 'Publisher yield minimum'], ['sourceYieldMax', 'Publisher yield maximum']] as const).map(([key, label]) => <label key={key}>{label}
+            <input type="number" min="1" max="100" value={batchBasis[key] || ''} onChange={(event) => setBatchBasis({ ...batchBasis, [key]: Number(event.target.value) })}/>
+          </label>)}
+          <label>Nutrition basis confidence<select value={batchBasis.confidence} onChange={(event) => setBatchBasis({ ...batchBasis, confidence: event.target.value === 'working-estimate' ? 'working-estimate' : 'household-estimate' })}>
+            <option value="household-estimate">Inferred household estimate</option><option value="working-estimate">Inferred working estimate (lower confidence)</option>
+          </select></label>
+          <label>Planning portion type<select value={batchBasis.portionRole} onChange={(event) => setBatchBasis({ ...batchBasis, portionRole: event.target.value === 'side' ? 'side' : 'main' })}>
+            <option value="main">Main-meal portion</option><option value="side">Side portion only</option>
+          </select></label>
+          <label>Publisher batch volume (cups)<input type="number" min="0.01" step="any" value={batchBasis.batchVolumeCups ?? ''} onChange={(event) => setBatchBasis({ ...batchBasis, batchVolumeCups: event.target.value === '' ? null : Number(event.target.value) })}/></label>
+        </fieldset>}
       </details> : null}
       <fieldset className="cycle-fields recipe-photo-fields" disabled={saving}>
         <legend>Recipe photo</legend>
@@ -778,7 +823,7 @@ export function PersonalRecipeForm({
         })}
       </div>
       <div className="personal-confirmations">
-        <label className="check-label"><input type="checkbox" checked={inPlan} onChange={(event) => setInPlan(event.target.checked)}/> Include in weekly planning</label>
+        <label className="check-label"><input type="checkbox" disabled={batchBasis?.portionRole === 'side'} checked={inPlan && batchBasis?.portionRole !== 'side'} onChange={(event) => setInPlan(event.target.checked)}/> Include in weekly planning</label>
         <label>
           <input
             type="checkbox"
