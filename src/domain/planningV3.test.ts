@@ -73,6 +73,43 @@ function plan(recipe = reviewedRecipe(), multiplier = 1, suffix = 'one', intende
 }
 
 describe('cooking batches and meal allocations', () => {
+  it('conserves planning portions across fresh meals and reviewed leftovers with an inferred batch basis', () => {
+    const recipe = reviewedRecipe()
+    recipe.output.kind = 'fixed-portions'
+    recipe.output.planningGuidance.defaultMealPortions = 3
+    recipe.output.planningGuidance.inferredBatchBasis = {
+      servings: 4, confidence: 'household-estimate', sourceYieldMin: 2, sourceYieldMax: 4, batchVolumeCups: null, portionRole: 'main',
+    }
+    const { batch, event } = plan(recipe)
+    const result = allocateBatchToMeals(recipe, batch, event, [
+      { allocationId: 'allocation-main', requirement: meal('main', '2026-11-16', 'dinner', 2), mealPortions: 2, service: 'fresh' },
+      { allocationId: 'allocation-leftover', requirement: meal('leftover', '2026-11-17', 'lunch', 1), mealPortions: 1, service: 'refrigerated-leftover' },
+    ])
+    expect(result.allocations.map(({ amount }) => amount)).toEqual([{ kind: 'fixed-portion', amount: 2 }, { kind: 'fixed-portion', amount: 1 }])
+    expect(result.remainder.amount).toBe(0)
+  })
+
+  it('keeps measured fractional can demand distinct from a whole-package purchase', () => {
+    const recipe = reviewedRecipe()
+    recipe.output.kind = 'fixed-portions'
+    recipe.output.planningGuidance.defaultMealPortions = 3
+    recipe.output.planningGuidance.inferredBatchBasis = {
+      servings: 4, confidence: 'household-estimate', sourceYieldMin: 2, sourceYieldMax: 4, batchVolumeCups: null, portionRole: 'main',
+    }
+    const base = libraryIngredients[0]
+    const ingredient = { ...base, baseUnit: 'can' as const }
+    const variantId = ingredient.variants[0].id
+    const original = recipe.requirements[0]
+    recipe.requirements = [{
+      ...original, canonicalIngredientId: ingredient.id, variantId, scaling: 'whole-item', alternatives: [],
+      selectedPlanningQuantity: { ...original.selectedPlanningQuantity!, amount: 1, unit: 'can' },
+    }]
+    const batch = plan(recipe, 2 / 3).batch
+    const demand = buildBatchGroceryDemand({ batches: [batch], recipes: [recipe], ingredients: [ingredient], scope: 'outstanding' })
+    expect(demand.lines[0].knownSubtotal).toBeCloseTo(2 / 3)
+    const price = { ingredientId: ingredient.id, variantId, amount: 1, unit: 'can' as const, dollars: 4.29, perishable: false, source: 'observed' as const }
+    expect(createBasketPricer([ingredient], [price])(demand).checkoutBySource.observed).toBe(4.29)
+  })
   it('S01 uses reviewed output guidance, never calories, for meal allocation', () => {
     const recipe = reviewedRecipe({ sourceServingsPerMealPortion: 2 })
     recipe.nutrition.caloriesKcal = { value: 200, evidenceIds: recipe.source.evidence.map(({ evidenceId }) => evidenceId), confidence: 'reported', unknownReason: null }

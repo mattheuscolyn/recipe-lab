@@ -182,6 +182,9 @@ function sumOutputs(template: OutputAmount, values: OutputAmount[]): OutputAmoun
 
 function exactSourceYield(recipe: RecipeV3, selection?: { amount: number; evidenceIds: string[]; confidence: 'reported' | 'reviewed' }): { amount: number; evidenceIds: string[] } {
   const sourceYield = recipe.output.sourceYield
+  if (recipe.output.planningGuidance.inferredBatchBasis && recipe.output.planningGuidance.defaultMealPortions !== null) {
+    return { amount: recipe.output.planningGuidance.defaultMealPortions, evidenceIds: recipe.output.planningGuidance.sourceServingsPerMealPortion?.evidenceIds ?? [] }
+  }
   if (sourceYield.amount !== null) return { amount: sourceYield.amount, evidenceIds: sourceYield.evidenceIds }
   if (!selection || !selection.evidenceIds.length) throw new Error('Ambiguous source yield needs a reviewed exact selection')
   if (!['reported', 'reviewed'].includes(selection.confidence)) throw new Error('Source-yield selection must be reported or reviewed')
@@ -217,9 +220,22 @@ export function supportsMeasuredEggScale(recipe: RecipeV3, multiplier: number): 
     && !recipe.requirements.some(({ scaling }) => scaling === 'review-required')
 }
 
-function multiplierAllowed(recipe: RecipeV3, multiplier: number): boolean {
+export function measuresPartialIngredient(recipe: RecipeV3, requirement: RecipeV3['requirements'][number]): boolean {
+  const unit = requirement.selectedPlanningQuantity?.unit
+  return Boolean(recipe.output.planningGuidance.inferredBatchBasis && (unit === 'can' || unit === 'clove') && !requirement.alternatives.length)
+}
+
+export function multiplierAllowed(recipe: RecipeV3, multiplier: number): boolean {
   if (multiplier === 1) return true
   if (['fixed-batch', 'review-required'].includes(recipe.output.scaling.policy)) return false
+  const guidance = recipe.output.planningGuidance
+  if (guidance.inferredBatchBasis && guidance.defaultMealPortions !== null) {
+    const portions = multiplier * guidance.defaultMealPortions
+    return multiplier > 0 && multiplier <= 2 && portions >= 1 &&
+      Math.abs(portions - Math.round(portions)) < EPSILON &&
+      recipe.requirements.every((requirement) => requirement.scaling !== 'review-required' &&
+        (!nonIntegralWholeItem(requirement, multiplier) || canMeasureEgg(requirement) || measuresPartialIngredient(recipe, requirement)))
+  }
   return Boolean(recipe.output.scaling.allowedMultipliers?.some((allowed) => Math.abs(allowed - multiplier) < EPSILON)) || supportsMeasuredEggScale(recipe, multiplier)
 }
 
@@ -232,7 +248,7 @@ export function planCookingBatch(recipe: RecipeV3, input: {
   if (!Number.isFinite(input.multiplier) || input.multiplier <= 0) throw new Error('Batch multiplier must be positive')
   if (!multiplierAllowed(recipe, input.multiplier)) throw new Error(`Batch multiplier ${input.multiplier} is not approved for ${recipe.identity.slug}`)
   if (input.multiplier !== 1) {
-    const unsafe = recipe.requirements.find((requirement) => requirement.scaling === 'review-required' || (nonIntegralWholeItem(requirement, input.multiplier) && !canMeasureEgg(requirement)))
+    const unsafe = recipe.requirements.find((requirement) => requirement.scaling === 'review-required' || (nonIntegralWholeItem(requirement, input.multiplier) && !canMeasureEgg(requirement) && !measuresPartialIngredient(recipe, requirement)))
     if (unsafe) throw new Error(`Requirement ${unsafe.requirementId} does not support multiplier ${input.multiplier}`)
   }
   const source = exactSourceYield(recipe, input.sourceYieldSelection)

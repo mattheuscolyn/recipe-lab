@@ -1,4 +1,5 @@
 import { formatKitchenQuantity } from '../domain/units'
+import { estimateBatchNutrition } from '../domain/batchNutrition'
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { activeCloudAccount, appStorage, usingCloudStorage } from '../cloud/storage'
 import type { WeeklyOperations } from '../domain/weeklyOperations';
@@ -307,7 +308,22 @@ export function GenerateWeekExperience({
   const recentBatches = draft?.selectedRoutes.filter(({ recipeId }) => recent.has(recipeId)).length ?? 0;
   const plannedPortions = draft?.meals.reduce((sum, meal) => sum + (meal.status === "planned" ? meal.requestedPortions : 0), 0) ?? 0;
   const calories = draft?.meals.flatMap((meal) => {
-    const recipe = recipeById.get(meal.recipeId ?? "");
+    if (meal.status !== 'planned') return [];
+    const recipe = (visibleResult?.request.recipeSnapshot ?? catalog.recipes).find(({ identity }) =>
+      identity.recipeId === meal.recipeId && identity.revisionId === meal.recipeRevisionId);
+    if (recipe?.output.planningGuidance.inferredBatchBasis) {
+      const allocation = draft.allocations.find(({ allocationId }) => allocationId === meal.allocationId);
+      if (!allocation) return [];
+      const source = allocation.source;
+      const batch = source.kind === 'planned-batch'
+        ? draft.batches.find(({ batchId }) => batchId === source.batchId)
+        : currentPersonalData?.batches.find(({ batchId }) => batchId === currentPersonalData.preparedFoodLots.find(
+          ({ preparedFoodLotId }) => preparedFoodLotId === source.preparedFoodLotId)?.batchId);
+      if (!batch) return [];
+      const produced = (batch.actualOutput ?? batch.plannedOutput).amount;
+      const kcal = estimateBatchNutrition(recipe, batch.multiplier, produced)?.perPortion[0];
+      return kcal == null ? [] : [kcal * allocation.amount.amount];
+    }
     const value = recipe?.nutrition.caloriesKcal.value;
     const servings = recipe?.output.planningGuidance.sourceServingsPerMealPortion?.value;
     return value != null && servings && recipe?.nutrition.basis === "source-serving" ? [value * servings * meal.requestedPortions] : [];

@@ -129,6 +129,17 @@ export const subrecipeDependencySchema = z.object({
 })
 
 const unknownableNumber = sourcedSchema(z.number().nonnegative().finite())
+export const inferredBatchBasisSchema = z.object({
+  servings: z.number().int().positive().max(100),
+  confidence: z.enum(['household-estimate', 'working-estimate']),
+  sourceYieldMin: z.number().int().positive().max(100),
+  sourceYieldMax: z.number().int().positive().max(100),
+  batchVolumeCups: positiveFinite.nullable(),
+  portionRole: z.enum(['main', 'side']),
+}).refine(({ servings, sourceYieldMin, sourceYieldMax }) =>
+  sourceYieldMin <= servings && servings <= sourceYieldMax,
+  { path: ['servings'], message: 'Inferred nutrition servings must be inside the publisher yield range' })
+
 export const nutritionRecordSchema = z.object({
   status: z.enum(['unknown', 'publisher-reported', 'computed-estimate']),
   basis: z.enum(['source-serving', 'full-recipe', 'discrete-item']).nullable(),
@@ -272,6 +283,7 @@ const recipeV3StructureSchema = z.object({
       note: nullableText('Scaling note', 500),
     }),
     planningGuidance: z.object({
+      inferredBatchBasis: inferredBatchBasisSchema.optional(),
       defaultMealPortions: positiveFinite.nullable(),
       reviewedSourceYield: z.object({
         amount: positiveFinite,

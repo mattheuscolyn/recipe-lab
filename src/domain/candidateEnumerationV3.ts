@@ -1,7 +1,7 @@
 import type { CandidateFeasibility, GeneratorCandidate, PlanningRequest } from './generatorV3'
 import { cookingEffortScale, createCandidateFeasibilityEvaluator, generatorCandidateSchema } from './generatorV3'
 import type { RecipeV3 } from './recipeV3'
-import { supportsMeasuredEggScale } from './planningV3'
+import { multiplierAllowed } from './planningV3'
 
 export type CandidateRoutePattern = 'fresh' | 'dedicated-prep' | 'prior-meal-leftovers'
 
@@ -45,12 +45,13 @@ function multipliers(recipe: RecipeV3): number[] {
 }
 
 function viableMultipliers(recipe: RecipeV3, allocations: GeneratorCandidate['allocations']): number[] {
-  const sourceOutput = recipe.output.sourceYield.amount ?? recipe.output.planningGuidance.reviewedSourceYield?.amount ?? null
+  const guidance = recipe.output.planningGuidance
+  const sourceOutput = guidance.inferredBatchBasis ? guidance.defaultMealPortions : recipe.output.sourceYield.amount ?? guidance.reviewedSourceYield?.amount ?? null
   const perPortion = recipe.output.planningGuidance.sourceServingsPerMealPortion?.value ?? null
   if (sourceOutput === null || perPortion === null) return multipliers(recipe).slice(0, 2)
   const requiredOutput = allocations.reduce((sum, allocation) => sum + allocation.mealPortions * perPortion, 0)
   const exactMultiplier = requiredOutput / sourceOutput
-  const available = supportsMeasuredEggScale(recipe, exactMultiplier) ? [exactMultiplier, ...multipliers(recipe)] : multipliers(recipe)
+  const available = [exactMultiplier, ...multipliers(recipe)].filter((multiplier) => multiplierAllowed(recipe, multiplier))
   return [...new Set(available)].sort((a, b) => a - b).filter((multiplier) => sourceOutput * multiplier >= requiredOutput - 1e-9).slice(0, 2)
 }
 
