@@ -9,7 +9,7 @@ import { RecipeNotes } from './RecipeNotes';
 import { isInPlanningCollection, setRecipeInCollection } from '../domain/recipeNotes';
 import { fetchRecipeSource, parseRecipeSource, recipeSourceUrl, sourceNutritionFields, type SourceNutrition } from '../domain/recipeUrlImport';
 import { saveIngredientDefinition } from '../domain/ingredientManagement'
-import { appStorage } from '../cloud/storage'
+import { appStorage, sharedRecipeCatalogKey } from '../cloud/storage'
 import { useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients } from "../data/ingredientCatalog";
 import {
@@ -454,7 +454,7 @@ export function PersonalRecipeForm({
                     </details>
                     {deleteId === id ? (
                       <div className="recipe-delete-confirm">
-                        <p>Remove this recipe from your library?</p>
+                        <p>{appStorage().getItem(sharedRecipeCatalogKey) === 'true' ? 'Remove this recipe from both accounts’ shared library?' : 'Remove this recipe from your library?'}</p>
                         <button type="button" className="danger" onClick={() => remove(id)}>Confirm delete</button>
                         <button type="button" onClick={() => setDeleteId(null)}>Keep recipe</button>
                       </div>
@@ -813,7 +813,7 @@ export function PersonalRecipeForm({
                       addCustom(index, ingredientQueries[index].trim())
                     }
                   >
-                    Add “{ingredientQueries[index].trim()}” privately
+                    Add “{ingredientQueries[index].trim()}” {appStorage().getItem(sharedRecipeCatalogKey) === 'true' ? 'to the shared recipe library' : 'privately'}
                   </button>{" "}
                   with the selected unit.
                 </small>
