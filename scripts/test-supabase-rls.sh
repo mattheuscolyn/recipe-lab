@@ -15,3 +15,5 @@ for migration in supabase/migrations/*_private_recipe_library.sql; do run_sql "$
 run_sql supabase/tests/private_library.sql
 run_sql supabase/migrations/20261201035652_multi_account_enrollment.sql
 run_sql supabase/tests/multi_account_enrollment.sql
+for migration in supabase/migrations/*_shared_recipe_feedback.sql; do run_sql "$migration"; done
+run_sql supabase/tests/shared_recipe_feedback.sql

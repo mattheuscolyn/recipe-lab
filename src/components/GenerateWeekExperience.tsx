@@ -2,6 +2,7 @@ import { groceryQuantity } from '../domain/groceryDisplay'
 import { estimateMealCalories } from '../domain/batchNutrition'
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { activeCloudAccount, appStorage, usingCloudStorage } from '../cloud/storage'
+import { readFeedbackRatings } from '../cloud/recipeFeedback'
 import type { WeeklyOperations } from '../domain/weeklyOperations';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { libraryIngredients as canonicalIngredients } from "../data/ingredientCatalog";
@@ -200,8 +201,10 @@ export function GenerateWeekExperience({
   );
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const [recipeRatings, setRecipeRatings] = useState<Record<string, number> | null>(null);
   const configuration = (
     nextOverrides = overrides,
+    currentRatings = recipeRatings,
   ) => {
     const notes = notePlanningSignals(appStorage(), activeCloudAccount()?.user);
     return {
@@ -229,7 +232,7 @@ export function GenerateWeekExperience({
         const scores = Object.values(opinions);
         return scores.length ? [[id, Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)]] : [];
       })),
-      ...notes.ratings,
+      ...(currentRatings ?? notes.ratings),
       ...Object.fromEntries(history.feedback.disliked.map((id) => [id, 1])),
     },
     notForLunch: [...new Set([...history.feedback.notForLunch, ...history.actual.notForLunch, ...notes.notForLunch, ...reviewedPrep.excludedLunchIds])],
@@ -252,14 +255,16 @@ export function GenerateWeekExperience({
     setError(null);
     window.setTimeout(async () => {
       try {
-        const nextConfiguration = configuration(nextOverrides);
+        const latestRatings = usingCloudStorage() ? await readFeedbackRatings() : null;
+        setRecipeRatings(latestRatings);
+        const nextConfiguration = configuration(nextOverrides, latestRatings);
         // Start new current and future drafts from available time.
         const earliestCookingStart = nextConfiguration.historyAsOf &&
             shiftIsoDate(weekStart, 6) >= nextConfiguration.historyAsOf
           ? new Date().toISOString()
           : undefined;
         const request = buildGenerateWeekPreviewRequest({ ...nextConfiguration, earliestCookingStart });
-        const savedConfiguration = savedOverrides === nextOverrides ? nextConfiguration : configuration(savedOverrides);
+        const savedConfiguration = savedOverrides === nextOverrides ? nextConfiguration : configuration(savedOverrides, latestRatings);
         const draft = await generateWeekDraftAsync({
           request: targetedMealId && result ? pinOtherMealChoices(request, result.draft, targetedMealId) : request,
           ingredients,
