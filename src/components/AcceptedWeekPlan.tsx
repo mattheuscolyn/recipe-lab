@@ -1,9 +1,8 @@
-import { formatKitchenQuantity } from '../domain/units'
 import { RecipeThumbnail } from './RecipeThumbnail';
 import { appStorage } from '../cloud/storage'
 import { confirmGroceryPurchase, groceryPurchaseKey, outstandingShoppingDemand, type UpdateWeeklyOperations, type WeeklyOperations } from "../domain/weeklyOperations";
 import type { PantryLot } from "../domain/personalData";
-import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
+import { createBasketPricer, loadPackageOffers } from "../domain/basketPricing";
 import { unitCodeSchema, type UnitCode } from "../domain/catalog";
 import { convertQuantity } from "../domain/units";
 import { useMemo, useState } from "react";
@@ -16,6 +15,7 @@ import { inspectPersonalRecipeLibrary, personalIngredientCatalog } from "../doma
 import { groceryDepartment, groceryDepartments, groceryQuantity } from "../domain/groceryDisplay";
 import { MealRecipeChoice } from "./MealRecipeChoice";
 import { estimateMealCalories } from "../domain/batchNutrition";
+import { PackagePurchaseChoice } from "./PackagePurchaseChoice";
 
 const CHECKS_KEY = "recipe-lab.generated-grocery-checks.v1";
 const meals = ["breakfast", "lunch", "dinner"] as const;
@@ -299,8 +299,11 @@ export function AcceptedWeekGrocery({
     try { demand = outstandingShoppingDemand(envelope.current, operations, pantry, ingredients, now); }
     catch { currentDemandUnavailable = true; }
   }
-  const prices = loadLocalPrices(ingredients);
-  const basket = createBasketPricer(ingredients, prices)(demand);
+  const request = envelope.current.request;
+  const planKey = `${envelope.current.acceptedAt}:${envelope.current.draft.proposalId}`;
+  const choices = { ...request.packageChoices, ...operations?.packageChoices?.[planKey] };
+  const prices = loadPackageOffers(ingredients);
+  const basket = createBasketPricer(ingredients, prices, { costPriority: request.costPriority, recipes: request.recipeSnapshot, choices })(demand);
   const displayedLines = [...demand.lines, ...demandSaved.lines.filter((line) =>
     operations?.purchases[groceryPurchaseKey(envelope.current.request.horizon.start, line)]?.length &&
     !demand.lines.some((item) => item.canonicalIngredientId === line.canonicalIngredientId && item.variantId === line.variantId),
@@ -334,11 +337,12 @@ export function AcceptedWeekGrocery({
         const week = envelope.current.request.horizon.start;
         const purchases = operations?.purchases[groceryPurchaseKey(week, line)] ?? [];
         const ingredient = ingredients.find(({ id }) => id === line.canonicalIngredientId);
-        const price = prices.find(({ ingredientId, variantId }) => ingredientId === line.canonicalIngredientId && variantId === line.variantId);
         const availableUnits = unitCodeSchema.options.filter((unit) => {
           try { convertQuantity({ amount: 1, unit }, line.unit, ingredient); return true } catch { return false }
         });
-        const checkout = basket.packages.get(`${line.canonicalIngredientId}:${line.variantId}`);
+        const purchaseKey = `${line.canonicalIngredientId}:${line.variantId}`;
+        const checkout = basket.packages.get(purchaseKey);
+        const selection = basket.selections.get(purchaseKey);
         const suggested = checkout ? Number(checkout.usablePurchased.amount.toFixed(6)) : line.unresolved ? undefined : line.pantry.knownToBuy || undefined;
         const quantity = (amount: number, unit = line.unit, approximate = false) => groceryQuantity(line.canonicalIngredientId, amount, unit, approximate);
         return (
@@ -385,7 +389,10 @@ export function AcceptedWeekGrocery({
                 </strong>
               </div>
             </div>
-            {checkout ? <p className="grocery-packages">Buy {checkout.packages} {checkout.packages === 1 ? "package" : "packages"} · {unitCodeSchema.safeParse(checkout.packageUnit).success ? formatKitchenQuantity(checkout.packageAmount, checkout.packageUnit as UnitCode) : `${checkout.packageAmount} ${checkout.packageUnit}`} each · ${checkout.estimatedCheckoutCost.toFixed(2)}{price?.source === "sample" ? " sample estimate" : ""}</p> : null}
+            {selection ? <PackagePurchaseChoice name={`${line.name} ${line.variant}`} selection={selection} onChoose={onUpdate ? (value) => {
+              onUpdate((current) => ({ ...current, packageChoices: { ...current.packageChoices,
+                [planKey]: { ...current.packageChoices?.[planKey], [purchaseKey]: value } } }));
+            } : undefined}/> : null}
             {purchases.length ? <p className="grocery-packages">Purchase confirmed · {quantity(purchases.reduce((sum, receipt) => sum + receipt.amount, 0))} total.</p> : null}
             {purchases.length && extraPurchase !== key && onUpdate && line.pantry.knownToBuy > 0 ? <button type="button" onClick={() => setExtraPurchase(key)}>Record another purchase</button> : null}
             {onUpdate && pantry && !currentDemandUnavailable && ((!purchases.length && (line.unresolved || line.pantry.knownToBuy > 0)) || extraPurchase === key) ? <details open={extraPurchase === key ? true : undefined}>
@@ -404,9 +411,9 @@ export function AcceptedWeekGrocery({
                   setPurchaseMessage(`${line.name} added to Pantry.`);
                 } catch (error) { setPurchaseMessage(error instanceof Error ? error.message : "Purchase could not be saved."); }
               }}>
-                <label>Actual total purchased <input name="amount" type="number" step="any" min="0.000001" defaultValue={suggested} required/></label>
+                <label>Actual total purchased <input key={suggested} name="amount" type="number" step="any" min="0.000001" defaultValue={suggested} required/></label>
                 <label>Purchased unit <select name="unit" defaultValue={line.unit}>{availableUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
-                {price ? <small>Preferred package: {price.amount} {price.unit === 'oz_mass' ? 'oz (weight)' : price.unit === 'fl_oz' ? 'fl oz' : price.unit}. {price.usableYield ? `Enter the total usable quantity in ${line.unit}. ` : ''}Adjust the amount to match what you bought.</small> : null}
+                {checkout ? <small>Enter the total usable quantity from all purchased packages. Adjust the amount to match what you bought.</small> : null}
                 <label>Best-by date (optional) <input name="best-by" type="date"/></label>
                 <button className="primary" type="submit">Confirm purchase</button>
               </form>

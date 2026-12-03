@@ -12,7 +12,8 @@ import { generateWeekDraft } from '../domain/weekGeneratorV3'
 import { personalDataV3Schema } from '../domain/personalDataV3'
 import { commitAcceptedWeekPlan, loadAcceptedWeekPlan, reviewWeekDraftAcceptance } from '../domain/weekDraftAcceptanceV3'
 import { emptyWeeklyOperations } from '../domain/weeklyOperations'
-import { savePriceOption } from '../domain/basketPricing'
+import { createBasketPricer, loadPackageOffers, savePriceOption } from '../domain/basketPricing'
+import { PackagePurchaseChoice } from './PackagePurchaseChoice'
 
 beforeEach(() => window.localStorage.clear())
 
@@ -56,6 +57,8 @@ describe('Generate Week interactive preview', () => {
     const ingredient = libraryIngredients.find(({ id }) => id === 'ingredient-tofu')!
     const variantId = 'variant-tofu-silken'
     const now = '2026-12-01T20:00:00.000Z'
+    savePriceOption({ ingredientId: ingredient.id, variantId, product: 'Small silken tofu', amount: 14, unit: 'oz_mass', dollars: 2, perishable: true, source: 'observed' }, storage)
+    savePriceOption({ ingredientId: ingredient.id, variantId, product: 'Large silken tofu', amount: 20, unit: 'oz_mass', dollars: 4.5, perishable: true, source: 'observed' }, storage)
     const recipe = buildPersonalRecipeRevision({
       personalRecipeId: '90000000-0000-4000-8000-000000000098', revision: 1, title: 'Test tofu dinner', description: 'Isolated grocery test.', sourceUrl: null, notes: '', storageNotes: '', emoji: '🍽️', servings: 2, activeMinutes: 15, totalMinutes: 20, mealRoles: ['dinner'],
       ingredients: [{ ingredientId: ingredient.id, variantId, amount: 30, unit: 'oz_mass', optional: false }], authorshipConfirmed: true, authorshipStatement: 'This is a household recipe for verification.', freshUseReviewed: true, createdAt: now, updatedAt: now,
@@ -64,20 +67,28 @@ describe('Generate Week interactive preview', () => {
       weekStart: '2026-11-30', timeZone: 'America/Los_Angeles', mode: 'real',
       includedMeals: { breakfast: false, lunch: false, dinner: true }, dinnerDays: [2],
       portions: { breakfast: 1, lunch: 1, dinner: 2 }, sundayPrep: false, maxDinnerActiveMinutes: 45,
-      officeLunches: true, avoidedRecipeIds: [], preferredRecipeIds: [], pantry: [], personalRecipes: [recipe],
+      officeLunches: true, avoidedRecipeIds: [], preferredRecipeIds: [], pantry: [], personalRecipes: [recipe], prices: loadPackageOffers(libraryIngredients, storage),
     })
     const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options: { maxSearchNodes: 25 } })
     const current = personalDataV3Schema.parse({ schemaVersion: 3, preferences: {}, plan: [], checkedGroceries: {}, pantry: [], mealRequirements: [], cookEvents: [], batches: [], allocations: [], preparedFoodLots: [], tasks: [], legacyRecipeChoices: [], migrationRecovery: null })
-    const candidate = reviewWeekDraftAcceptance({ mode: 'real', request, draft, current, acceptedAt: now }).candidate!
+    const key = `${ingredient.id}:${variantId}`
+    const draftSelection = createBasketPricer(libraryIngredients, request.prices!)(draft.groceryDemand).selections.get(key)!
+    const alternative = draftSelection.alternatives.find((option) => option.checkout === 9)!
+    const choose = vi.fn()
+    const planner = render(<PackagePurchaseChoice name="Tofu Silken" selection={draftSelection} onChoose={choose}/>)
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Package options for Tofu Silken' }), alternative.id)
+    expect(choose).toHaveBeenCalledWith(alternative.id)
+    planner.unmount()
+    const candidate = reviewWeekDraftAcceptance({ mode: 'real', request: { ...request, packageChoices: { [key]: alternative.id } }, draft, current, acceptedAt: now }).candidate!
     expect(commitAcceptedWeekPlan(storage, candidate, { expectedFingerprint: null, activationEnabled: true }).persisted).toBe(true)
-    savePriceOption({ ingredientId: ingredient.id, variantId, amount: 14, unit: 'oz_mass', dollars: 2, perishable: true, source: 'sample' }, storage)
     const envelope = loadAcceptedWeekPlan(storage).envelope!
     const props = { operations: emptyWeeklyOperations(), pantry: [] }
     const first = render(<AcceptedWeekGrocery envelope={envelope} {...props}/>)
     const aisle = screen.getByRole('heading', { name: 'Refrigerated' }).parentElement!
     expect(within(aisle).getAllByText('30 oz').filter((element) => element.closest('.coverage-grid'))).toHaveLength(2)
-    expect(within(aisle).getByText(/Buy 3 packages.*14 oz.*sample estimate/)).toBeVisible()
-    const user = userEvent.setup()
+    expect(within(aisle).getByText(/2 × Large silken tofu.*20 oz.*\$9\.00/)).toBeVisible()
+    expect(screen.getByText('To buy after pantry').parentElement).toHaveTextContent('$9.00')
     const checkbox = screen.getByRole('checkbox', { name: /tofu/i })
     checkbox.focus()
     expect(checkbox).toHaveFocus()

@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient, type UnitCode } from './catalog'
 import type { RecipeV3 } from './recipeV3'
 import { measuredEggUse, measuresPartialIngredient, type Batch } from './planningV3'
-import { convertQuantity, ingredientForVariant } from './units'
+import { ingredientForVariant } from './units'
+import { convertShoppingQuantity, purchaseVariant } from './packageSelection'
 
 const availabilityId = z.string().regex(/^availability-[a-z0-9-]+$/)
 export const pantryAvailabilitySchema = z.object({
@@ -116,9 +117,11 @@ export function buildBatchGroceryDemand(input: {
         : null
       if (selection?.selection === 'alternative' && !alternative) throw new Error(`Unknown alternative ${selection.alternativeId} for ${requirement.requirementId}`)
       const canonicalIngredientId = alternative?.canonicalIngredientId ?? requirement.canonicalIngredientId
-      const variantId = alternative?.variantId ?? requirement.variantId
+      const sourceVariantId = alternative?.variantId ?? requirement.variantId
       const definition = ingredients.get(canonicalIngredientId)
       if (!definition) throw new Error(`Unknown ingredient ${canonicalIngredientId}`)
+      const sharedVariant = purchaseVariant(canonicalIngredientId, sourceVariantId)
+      const variantId = definition.variants.some(({ id }) => id === sharedVariant) ? sharedVariant : sourceVariantId
       const ingredient = ingredientForVariant(definition, variantId)
       const variant = ingredient.variants.find(({ id }) => id === variantId)
       if (!variant) throw new Error(`Unknown variant ${requirement.variantId} for ${ingredient.id}`)
@@ -127,6 +130,7 @@ export function buildBatchGroceryDemand(input: {
       let amount: number | null = null
       let note: string | null = null
       const quantity = alternative ? alternative.quantity : requirement.selectedPlanningQuantity
+      let approximate = quantity?.approximate ?? false
       if (!quantity || quantity.amount === null) {
         note = quantity?.range ? 'A reviewed planning quantity is still required for this source range.' : `Non-quantified requirement: ${requirement.nonQuantified ?? 'unknown amount'}.`
       } else {
@@ -137,7 +141,11 @@ export function buildBatchGroceryDemand(input: {
         if (requirement.scaling === 'review-required' && batch.multiplier !== 1) note = 'Scaling this requirement needs review.'
         else if (requirement.scaling === 'whole-item' && fractional && !measured && !measuresPartialIngredient(recipe, requirement)) note = 'Scaling would create a fractional whole item.'
         else {
-          try { amount = convertQuantity({ amount: measured?.eggsToCrack ?? scaledAmount, unit: quantity.unit, approximate: quantity.approximate }, ingredient.baseUnit, ingredient).amount }
+          try {
+            const converted = convertShoppingQuantity({ amount: measured?.eggsToCrack ?? scaledAmount, unit: quantity.unit, approximate }, ingredient.baseUnit, ingredient.id)
+            amount = converted.amount
+            approximate = converted.approximate ?? false
+          }
           catch (error) { note = error instanceof Error ? error.message : 'Unit conversion needs review.' }
         }
       }
@@ -150,7 +158,7 @@ export function buildBatchGroceryDemand(input: {
         originalText: alternative ? `${requirement.originalText} → ${alternative.label}` : requirement.originalText,
         amount,
         unit: ingredient.baseUnit,
-        approximate: quantity?.approximate ?? false,
+        approximate,
         optional: requirement.optional || alternative?.relationship === 'optional-addition',
         confidence: requirement.confidence,
         note,
@@ -162,8 +170,9 @@ export function buildBatchGroceryDemand(input: {
   const lines = [...grouped.values()].map(({ ingredient, variantId, contributions, uncertainties }): BatchGroceryLine => {
     const knownSubtotal = contributions.reduce((sum, contribution) => sum + (contribution.amount ?? 0), 0)
     const unresolved = contributions.some(({ amount }) => amount === null)
-    const exactPantry = pantry.filter((availability) => availability.canonicalIngredientId === ingredient.id && availability.variantId === variantId)
-    const wrongVariantPantry = pantry.filter((availability) => availability.canonicalIngredientId === ingredient.id && availability.variantId !== variantId)
+    const matches = (availability: PantryAvailability) => availability.variantId === variantId || purchaseVariant(ingredient.id, availability.variantId) === variantId
+    const exactPantry = pantry.filter((availability) => availability.canonicalIngredientId === ingredient.id && matches(availability))
+    const wrongVariantPantry = pantry.filter((availability) => availability.canonicalIngredientId === ingredient.id && !matches(availability))
     const measured = exactPantry.filter((availability) => availability.confidence === 'confirmed-measured')
     const check = [...exactPantry.filter((availability) => availability.confidence !== 'confirmed-measured'), ...wrongVariantPantry]
     let pantryApplied = 0
@@ -174,7 +183,7 @@ export function buildBatchGroceryDemand(input: {
     const pantryUncertainties = wrongVariantPantry.map(({ availabilityId, variantId: pantryVariantId }) => `${availabilityId}: pantry variant ${pantryVariantId} does not match required variant ${variantId}.`)
     for (const availability of measured.sort((a, b) => (a.bestBy ?? '9999').localeCompare(b.bestBy ?? '9999'))) {
       try {
-        let available = convertQuantity(availability.quantity!, ingredient.baseUnit, ingredient).amount
+        let available = convertShoppingQuantity(availability.quantity!, ingredient.baseUnit, ingredient.id).amount
         for (const contribution of outstandingByDate) {
           if (input.batchDates && availability.bestBy && (!contribution.date || contribution.date > availability.bestBy)) continue
           const applied = Math.min(available, contribution.remaining)

@@ -3,8 +3,8 @@ import { unitCodeSchema, type CanonicalIngredient } from './catalog'
 import { pantryLotSchema, type PantryLot } from './personalData'
 import { outputAmountSchema, localDateForInstant } from './planningV3'
 import { buildBatchGroceryDemand, type BatchGroceryLine, type PantryAvailability } from './planningGroceryV3'
-import { convertQuantity } from './units'
 import type { AcceptedWeekPlan } from './weekDraftAcceptanceV3'
+import { convertShoppingQuantity, purchaseVariant } from './packageSelection'
 
 export const WEEKLY_OPERATIONS_KEY = 'recipe-lab.weekly-operations.v1'
 const EPSILON = 1e-8
@@ -45,6 +45,7 @@ export const weeklyOperationsSchema = z.object({
   purchases: z.record(z.string(), z.array(z.object({ lotId: z.string(), purchasedAt: z.iso.datetime(), amount: positive, unit: unitCodeSchema }))),
   cooked: z.record(z.string(), cookedSchema),
   eaten: z.record(z.string(), eatenSchema),
+  packageChoices: z.record(z.string(), z.record(z.string(), z.string())).optional(),
 }).superRefine(({ pantry, purchases, cooked, eaten }, context) => {
   const issue = (path: string[], message: string) => context.addIssue({ code: 'custom', path, message })
   if (pantry && new Set(pantry.map(({ id }) => id)).size !== pantry.length) issue(['pantry'], 'Pantry lot IDs must be unique')
@@ -211,9 +212,11 @@ export function recordBatchPreparation(current: WeeklyOperations, original: Pant
     }
     let needed = contributions.reduce((sum, entry) => sum + (entry.amount ?? 0), 0)
     pantry = pantry.flatMap((lot) => {
-      if (needed < EPSILON || (receiptDates.get(lot.id) ?? -Infinity) > Date.parse(completedAt) || lot.canonicalIngredientId !== line.canonicalIngredientId || lot.variantId !== line.variantId || (lot.bestBy && lot.bestBy < cookDate)) return [lot]
+      if (needed < EPSILON || (receiptDates.get(lot.id) ?? -Infinity) > Date.parse(completedAt) || lot.canonicalIngredientId !== line.canonicalIngredientId ||
+        purchaseVariant(lot.canonicalIngredientId, lot.variantId) !== purchaseVariant(line.canonicalIngredientId, line.variantId) ||
+        (lot.bestBy && lot.bestBy < cookDate)) return [lot]
       try {
-        const available = convertQuantity({ amount: lot.quantity, unit: lot.unit }, line.unit, ingredient).amount
+        const available = convertShoppingQuantity({ amount: lot.quantity, unit: lot.unit }, line.unit, line.canonicalIngredientId).amount
         const used = Math.min(needed, available)
         needed -= used
         if (available - used < EPSILON) return []

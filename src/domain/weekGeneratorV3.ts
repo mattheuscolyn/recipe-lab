@@ -470,7 +470,9 @@ export function generateWeekDraft(input: { request: PlanningRequest; ingredients
   const eligible = [...inventory.routes, ...cookedRoutes]
   const required = requirementOrder(request)
   const recent = recentRecipeIds(request)
-  const priceBasket = createBasketPricer(input.ingredients, request.prices ?? [])
+  const priceBasket = createBasketPricer(input.ingredients, request.prices ?? [], {
+    costPriority: request.costPriority, recipes: request.recipeSnapshot, choices: request.packageChoices,
+  })
   const cookDates = new Map(cookedRoutes.flatMap(({ batch, cookingStartsAt }) => batch && cookingStartsAt ? [[batch.batchId, localDateForInstant(cookingStartsAt, request.mealRequirements[0]?.timeZone ?? 'UTC')]] : []))
   const demandFor = (routes: RealizedRoute[]) => buildBatchGroceryDemand({
     recipes: request.recipeSnapshot, ingredients: input.ingredients,

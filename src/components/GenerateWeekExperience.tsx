@@ -28,7 +28,8 @@ import {
 } from "../domain/personalRecipesV3";
 import { curatedRecipes, notePlanningSignals } from "../domain/recipeNotes";
 import { combineMealVotes, eatingPreferences, loadEatingHistory, loadRecordedMealPreferences, loadHouseholdSettings, loadRecipeFeedback, saveHouseholdSettings } from "../domain/householdPlanning";
-import { createBasketPricer, loadLocalPrices } from "../domain/basketPricing";
+import { createBasketPricer, loadPackageOffers } from "../domain/basketPricing";
+import { PackagePurchaseChoice } from "./PackagePurchaseChoice";
 import { pinOtherMealChoices, preservedOtherMeals } from "../domain/savedWeekEdits";
 import { MealFeedback } from "./MealFeedback";
 import { HouseholdPrepReview } from "./HouseholdPrepReview";
@@ -133,6 +134,7 @@ export function GenerateWeekExperience({
   const [lookbackDays, setLookbackDays] = useState(settings.lookbackDays);
   const [overrides, setOverrides] = useState<Record<string, MealOverride>>({});
   const [showSkipped, setShowSkipped] = useState(false);
+  const [packageChoices, setPackageChoices] = useState<Record<string, string>>({});
   const prepControl = useRef<HTMLInputElement>(null);
   const [avoidedRecipeIds, setAvoidedRecipeIds] = useState(settings.avoidedRecipeIds);
   const [preferredRecipeIds, setPreferredRecipeIds] = useState(settings.preferredRecipeIds);
@@ -234,7 +236,7 @@ export function GenerateWeekExperience({
     allowOfficeRice,
     allowOfficeAssembly,
     costPriority,
-    prices: loadLocalPrices(ingredients),
+    prices: loadPackageOffers(ingredients),
     overrides: nextOverrides,
     pantry,
     personalRecipes: reviewedPrep.recipes.map((recipe) => notes.notForPrep.includes(recipe.identity.recipeId) ? personalRecipes.find(({ identity }) => identity.recipeId === recipe.identity.recipeId)! : recipe),
@@ -322,7 +324,9 @@ export function GenerateWeekExperience({
     ]),
   );
   const draft = visibleResult?.draft ?? null;
-  const costs = draft ? createBasketPricer(ingredients, visibleResult?.request.prices ?? [])(draft.groceryDemand) : null;
+  const costs = draft && visibleResult ? createBasketPricer(ingredients, visibleResult.request.prices ?? [], {
+    costPriority: visibleResult.request.costPriority, recipes: visibleResult.request.recipeSnapshot, choices: packageChoices,
+  })(draft.groceryDemand) : null;
   const recent = visibleResult ? recentRecipeIds(visibleResult.request) : new Set<string>();
   const recentBatches = draft?.selectedRoutes.filter(({ recipeId }) => recent.has(recipeId)).length ?? 0;
   const plannedPortions = draft?.meals.reduce((sum, meal) => sum + (meal.status === "planned" ? meal.requestedPortions : 0), 0) ?? 0;
@@ -343,7 +347,7 @@ export function GenerateWeekExperience({
     setAcceptanceReview(
       reviewWeekDraftAcceptance({
         mode,
-        request: visibleResult.request,
+        request: { ...visibleResult.request, packageChoices },
         draft: visibleResult.draft,
         current: currentPersonalData,
         acceptedAt: new Date().toISOString(),
@@ -398,6 +402,7 @@ export function GenerateWeekExperience({
             onClick={() => {
               setResult(null);
               setOverrides({});
+              setPackageChoices({});
               onWeekChange(shiftIsoDate(weekStart, -7));
             }}
           >
@@ -413,6 +418,7 @@ export function GenerateWeekExperience({
             onClick={() => {
               setResult(null);
               setOverrides({});
+              setPackageChoices({});
               onWeekChange(shiftIsoDate(weekStart, 7));
             }}
           >
@@ -918,7 +924,10 @@ export function GenerateWeekExperience({
                 {draft.groceryDemand.lines.length} ingredient line
                 {draft.groceryDemand.lines.length === 1 ? "" : "s"}
               </h3>
-              {draft.groceryDemand.lines.map((line) => (
+              {draft.groceryDemand.lines.map((line) => {
+                const key = `${line.canonicalIngredientId}:${line.variantId}`;
+                const selection = costs?.selections.get(key);
+                return (
                 <article
                   className={line.unresolved ? "unresolved" : ""}
                   key={`${line.canonicalIngredientId}:${line.variantId}`}
@@ -938,8 +947,12 @@ export function GenerateWeekExperience({
                     {line.contributions.length} batch contribution
                     {line.contributions.length === 1 ? "" : "s"}
                   </small>
+                  {selection ? <PackagePurchaseChoice name={`${line.name} ${line.variant}`} selection={selection} onChoose={(value) => {
+                    setPackageChoices((current) => ({ ...current, [key]: value }));
+                    setAcceptanceReview(null);
+                  }}/> : null}
                 </article>
-              ))}
+              )})}
               {pantryApplied ? (
                 <p className="pantry-credit">
                   Pantry offsets are estimates only; nothing was consumed.
