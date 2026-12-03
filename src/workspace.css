@@ -495,6 +495,11 @@
 .app-shell .grocery-ingredient article.checked .grocery-check strong { text-decoration: line-through; }
 .app-shell .grocery-ingredient .coverage-grid { grid-column: 2; grid-row: 1 / span 2; }
 .app-shell .grocery-ingredient .grocery-packages { grid-column: 1 / -1; margin: 0; }
+.app-shell .draft-details .grocery-packages { grid-column: 1 / -1; }
+.app-shell .grocery-packages p { margin: .35rem 0; }
+.app-shell .grocery-packages ul { margin: .25rem 0 .5rem; padding-inline-start: 1.25rem; }
+.app-shell .grocery-packages label { display: grid; gap: .25rem; }
+.app-shell .grocery-packages select { min-width: 0; width: 100%; }
 @media (max-width: 720px) {
   .app-shell .generated-week { grid-template-columns: minmax(0, 1fr); }
   .app-shell .grocery-ingredient article { grid-template-columns: minmax(0, 1fr); }

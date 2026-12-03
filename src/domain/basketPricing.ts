@@ -4,6 +4,8 @@ import { unitCodeSchema, type CanonicalIngredient, type PackageOffer, type UnitC
 import { calculatePackagePurchase } from './grocery'
 import type { BatchGroceryDemand } from './planningGroceryV3'
 import { convertQuantity, ingredientForVariant } from './units'
+import { packageFrequency, selectPackages, type PackageChoice, type PackagePriority, type ShoppingOption } from './packageSelection'
+import type { RecipeV3 } from './recipeV3'
 
 export const priceUnitSchema = z.enum([...unitCodeSchema.options, 'package', 'bag', 'bunch', 'jar', 'bottle', 'box'])
 const priceYieldSchema = z.object({
@@ -26,6 +28,7 @@ export const localPriceSchema = z.object({
   productUrl: z.url({ protocol: /^https?$/ }).optional(),
   usableYield: priceYieldSchema.optional(),
   promotion: text.optional(),
+  available: z.boolean().optional(),
 })
 // The workspace record remains an array. Retain opaque legacy rows and every
 // imported field, even when the current editor cannot interpret them.
@@ -156,7 +159,7 @@ export function priceUsableQuantity(price: LocalPrice, ingredient: CanonicalIngr
 }
 
 export function preferredPrice(options: PriceOption[], ingredient: CanonicalIngredient, variantId: string) {
-  const matches = options.filter((option) => option.ingredientId === ingredient.id && option.variantId === variantId)
+  const matches = options.filter((option) => option.ingredientId === ingredient.id && option.variantId === variantId && option.available !== false)
   const personal = matches.filter(({ source }) => source !== 'sample')
   return personal.find(({ preferred }) => preferred) ?? personal.find((option) => priceUsableQuantity(option, ingredient)) ?? personal[0] ?? matches[0]
 }
@@ -174,6 +177,10 @@ export function loadLocalPrices(ingredients: CanonicalIngredient[], storage = ap
       return price ? [price] : []
     }))
   } catch { return [] }
+}
+
+export function loadPackageOffers(ingredients: CanonicalIngredient[], storage = appStorage()): LocalPrice[] {
+  try { return readPriceBook(ingredients, storage).options } catch { return [] }
 }
 
 export function savePriceOption(value: LocalPrice, storage = appStorage()) {
@@ -211,9 +218,20 @@ export function pricePackagePurchase(required: { amount: number; unit: Canonical
   return { ...purchase, packagePurchased: { amount: purchase.packages * price.amount, unit: price.unit } }
 }
 
-export function createBasketPricer(ingredients: CanonicalIngredient[], prices: LocalPrice[]) {
+export function createBasketPricer(ingredients: CanonicalIngredient[], prices: LocalPrice[], config: {
+  costPriority?: PackagePriority; recipes?: readonly RecipeV3[]; choices?: PackageChoice
+} = {}) {
   const catalog = new Map(ingredients.map((ingredient) => [ingredient.id, ingredient]))
-  const offers = new Map(prices.map((price) => [priceKey(price), price]))
+  const offers = new Map<string, LocalPrice[]>()
+  for (const price of prices) {
+    if (price.available === false) continue
+    const key = priceKey(price)
+    const list = offers.get(key)
+    if (list) list.push(price)
+    else offers.set(key, [price])
+  }
+  const frequency = packageFrequency(config.recipes)
+  const cache = new Map<string, ReturnType<typeof selectPackages>>()
   return (demand: BatchGroceryDemand) => {
     let beforePantry = 0
     let checkout = 0
@@ -224,10 +242,11 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
     let unpriced = 0
     const unknownItems: { name: string; variant: string; reason: string; kind: 'quantity' | 'price'; ingredientId: string; variantId: string }[] = []
     const leftovers: { name: string; amount: number; unit: UnitCode; perishable: boolean }[] = []
-    const packages = new Map<string, ReturnType<typeof pricePackagePurchase> & { packageAmount: number; packageUnit: LocalPrice['unit'] }>()
+    const packages = new Map<string, { packages: number; packageAmount: number; packageUnit: LocalPrice['unit']; usablePurchased: { amount: number; unit: UnitCode }; estimatedCheckoutCost: number; estimatedConsumptionCost: number; unused: { amount: number; unit: UnitCode } }>()
+    const selections = new Map<string, { chosen: ShoppingOption; recommended: ShoppingOption; alternatives: ShoppingOption[]; uses: number }>()
     for (const line of demand.lines) {
       const key = `${line.canonicalIngredientId}:${line.variantId}`
-      const price = offers.get(key)
+      const available = offers.get(key) ?? []
       const ingredient = catalog.get(line.canonicalIngredientId)
       const issue = { name: line.name, variant: line.variant, ingredientId: line.canonicalIngredientId, variantId: line.variantId }
       if (line.total === null || line.pantry.toBuy === null) {
@@ -235,7 +254,7 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
         unknownItems.push({ ...issue, kind: 'quantity', reason: 'Quantity needs review' })
         continue
       }
-      if (!price || !ingredient) {
+      if (!available.length || !ingredient) {
         if (line.pantry.toBuy > 0) {
           unpriced++
           unknownItems.push({ ...issue, kind: 'price', reason: 'Package price missing' })
@@ -243,18 +262,48 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
         continue
       }
       try {
-        const gross = pricePackagePurchase({ amount: line.total, unit: line.unit }, ingredient, price)
-        const net = pricePackagePurchase({ amount: line.pantry.toBuy, unit: line.unit }, ingredient, price)
-        if (net.packages > 0) packages.set(key, { ...net, packageAmount: price.amount, packageUnit: price.unit })
+        const usable = available.flatMap((offer) => {
+          const yieldQuantity = priceUsableQuantity(offer, ingredient)
+          if (!yieldQuantity) return []
+          try { return [{ offer, usableUnit: line.unit, usablePerPackage: convertQuantity(yieldQuantity, line.unit, ingredient).amount }] }
+          catch { return [] }
+        })
+        const real = usable.filter(({ offer }) => offer.source !== 'sample')
+        const candidates = available.some(({ source }) => source !== 'sample') ? real : usable
+        if (!candidates.length) throw new Error('Package yield needs review')
+        const uses = frequency.get(key) ?? 0
+        const pick = (amount: number, chosen?: string) => {
+          const cacheKey = JSON.stringify([key, line.unit, amount, chosen])
+          let value = cache.get(cacheKey)
+          if (!value) {
+            value = selectPackages(amount, candidates, config.costPriority ?? 'balanced', uses, chosen)
+            if (cache.size < 1000) cache.set(cacheKey, value)
+          }
+          return value
+        }
+        const gross = pick(line.total, config.choices?.[key]).chosen
+        const selection = pick(line.pantry.toBuy, config.choices?.[key])
+        const net = selection.chosen
         priced++
-        proportionalCost += net.estimatedConsumptionCost
-        beforePantry += gross.estimatedCheckoutCost
-        checkout += net.estimatedCheckoutCost
-        checkoutBySource[price.source ?? 'imported'] += net.estimatedCheckoutCost
-        const unused = net.unused.amount
+        beforePantry += gross?.checkout ?? 0
+        if (!net || !selection.recommended) continue
+        const first = net.parts[0].offer
+        const ratio = line.pantry.toBuy / net.usable
+        const consumption = net.checkout * ratio
+        const perishable = net.parts.some(({ offer }) => offer.perishable)
+        const units = { amount: net.usable, unit: line.unit }
+        packages.set(key, { packages: net.parts.reduce((sum, part) => sum + part.packages, 0), packageAmount: first.amount, packageUnit: first.unit,
+          usablePurchased: units, estimatedCheckoutCost: net.checkout, estimatedConsumptionCost: consumption, unused: { ...units, amount: net.surplus } })
+        selections.set(key, { chosen: net, recommended: selection.recommended, alternatives: selection.alternatives, uses })
+        proportionalCost += consumption
+        checkout += net.checkout
+        for (const { offer, packages } of net.parts) {
+          checkoutBySource[offer.source ?? 'imported'] += offer.dollars * packages
+          if (offer.perishable) perishableRemainderValue += offer.dollars * packages * (1 - ratio)
+        }
+        const unused = net.surplus
         if (unused > 0.0001) {
-          leftovers.push({ name: line.name, amount: unused, unit: line.unit, perishable: price.perishable })
-          if (price.perishable && net.usablePurchased.amount > 0) perishableRemainderValue += net.estimatedCheckoutCost * unused / net.usablePurchased.amount
+          leftovers.push({ name: line.name, amount: unused, unit: line.unit, perishable })
         }
       } catch {
         if (line.pantry.toBuy > 0) {
@@ -268,6 +317,6 @@ export function createBasketPricer(ingredients: CanonicalIngredient[], prices: L
       ...unknownItems.filter(({ kind }) => kind === 'quantity').map((item) => `${item.ingredientId}:${item.variantId}`),
     ]).size
     const missingPrices = unknownItems.filter(({ kind }) => kind === 'price').length
-    return { beforePantry, checkout, checkoutBySource, proportionalCost, priced, unpriced, unknownItems, unknownQuantities, missingPrices, packages, leftovers, perishableRemainderValue }
+    return { beforePantry, checkout, checkoutBySource, proportionalCost, priced, unpriced, unknownItems, unknownQuantities, missingPrices, packages, selections, leftovers, perishableRemainderValue }
   }
 }

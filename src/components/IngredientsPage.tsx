@@ -84,6 +84,7 @@ function PriceEditor({ ingredient, variant, price, onSave, onCancel }: {
       amount: Number(data.get('amount')), unit, dollars: Number(data.get('dollars')),
       product: value('product'), retailer: value('retailer'), observedDate: value('date'), productUrl: value('url'),
       promotion: value('promotion'), perishable: data.has('perishable'), preferred: data.has('preferred'), source: value('date') || !price ? 'observed' : price.source,
+      available: !data.has('unavailable'),
       usableYield: withYield ? {
         amount: Number(data.get('yieldAmount')),
         unit: unitCodeSchema.parse(data.get('yieldUnit')),
@@ -104,7 +105,8 @@ function PriceEditor({ ingredient, variant, price, onSave, onCancel }: {
     <label>Promotion terms (optional)<input name="promotion" defaultValue={price?.promotion} maxLength={300} placeholder="Example: coupon required"/></label>
     <p className="field-hint ingredient-editor-wide">Planning uses the regular package price. Promotion terms are saved for reference.</p>
     <label><input type="checkbox" checked={withYield} onChange={(event) => setWithYield(event.target.checked)}/> Enter usable quantity per package</label>
-    <label><input name="preferred" type="checkbox" defaultChecked={price?.preferred}/> Prefer this option for planning</label>
+    <label><input name="preferred" type="checkbox" defaultChecked={price?.preferred}/> Prefer this option when tied</label>
+    <label><input name="unavailable" type="checkbox" defaultChecked={price?.available === false}/> Unavailable for purchase</label>
     {withYield ? <fieldset className="ingredient-editor-wide ingredient-editor-grid">
       <legend>Usable quantity from one purchased package</legend>
       <label>Usable amount<input name="yieldAmount" type="number" step="any" min="0.000001" required defaultValue={price?.usableYield?.amount}/></label>
@@ -125,7 +127,7 @@ function PriceDetails({ price, ingredient, preferred, onEdit }: {
     <div className="ingredient-price-top"><strong>{price.product || 'Package price'}</strong><strong>{money(price.dollars)}</strong></div>
     <div className="ingredient-price-tags">
       <span>{sourceLabels[price.source]}</span>
-      {preferred && <span>{price.preferred ? 'Preferred' : 'Planning default'}</span>}
+      {price.available === false ? <span>Unavailable</span> : preferred && price.preferred ? <span>Preferred when tied</span> : null}
     </div>
     <dl>
       <div><dt>Package</dt><dd>{formatAmount(price.amount)} {unitLabel(price.unit)}</dd></div>

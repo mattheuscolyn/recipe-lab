@@ -48,7 +48,7 @@ describe('Ingredients page', () => {
     await user.click(within(ingredientCard()).getByText('$5.00 / package'))
     expect(within(ingredientCard()).getByText('$1.25 / each')).toBeVisible()
     expect(within(ingredientCard()).getByText('Market')).toBeVisible()
-    expect(within(ingredientCard()).getByText('Preferred')).toBeVisible()
+    expect(within(ingredientCard()).getByText('Preferred when tied')).toBeVisible()
     await user.selectOptions(screen.getByLabelText('Price filter'), 'unpriced')
     expect(screen.getByText('No ingredients match these filters.')).toBeVisible()
   })

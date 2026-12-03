@@ -99,6 +99,7 @@ export const planningRequestSchema = z.object({
   recentLookbackDays: z.number().int().min(0).max(180).optional(),
   historyAsOf: z.iso.date().optional(),
   prices: localPriceSchema.array().optional(),
+  packageChoices: z.record(z.string(), z.string()).optional(),
   practicalPrep: z.boolean().optional(),
   costPriority: z.enum(['low', 'balanced', 'high']).optional(),
   cookingWindows: z.array(cookingWindowSchema),

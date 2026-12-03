@@ -1,5 +1,5 @@
 import type { CanonicalIngredient } from '../domain/catalog'
-import { createBasketPricer, loadLocalPrices } from '../domain/basketPricing'
+import { createBasketPricer, loadPackageOffers } from '../domain/basketPricing'
 import type { BatchGroceryDemand } from '../domain/planningGroceryV3'
 import { formatKitchenQuantity } from '../domain/units'
 
@@ -12,7 +12,7 @@ export function BasketEstimate({ basket, demand, ingredients, meals, portions, c
   complete?: boolean
   onManagePrices?: () => void
 }) {
-  basket ??= createBasketPricer(ingredients, loadLocalPrices(ingredients))(demand)
+  basket ??= createBasketPricer(ingredients, loadPackageOffers(ingredients))(demand)
   const partial = Boolean(basket.unknownQuantities || basket.missingPrices || !complete)
   const money = (amount: number) => `$${amount.toFixed(2)}`
   return <section className="basket-estimate" aria-label="Estimated basket prices">
@@ -22,7 +22,8 @@ export function BasketEstimate({ basket, demand, ingredients, meals, portions, c
       <div className="coverage-grid">
         <div><span>Before pantry</span><strong>{money(basket.beforePantry)}</strong></div>
         <div><span>To buy after pantry</span><strong>{money(basket.checkout)}</strong></div>
-        <div><span>Pantry savings</span><strong>{money(basket.beforePantry - basket.checkout)}</strong></div>
+        {basket.beforePantry > basket.checkout && ![...basket.selections.values()].some(({ chosen, recommended }) => chosen.id !== recommended.id)
+          ? <div><span>Pantry savings</span><strong>{money(basket.beforePantry - basket.checkout)}</strong></div> : null}
       </div>
       <p>From observed prices: {money(basket.checkoutBySource.observed)} · From sample estimates: {money(basket.checkoutBySource.sample)}{basket.checkoutBySource.imported ? ` · Other recorded prices: ${money(basket.checkoutBySource.imported)}` : ''}.</p>
       {!partial && meals > 0 && portions > 0 && <p>{money(basket.checkout / meals)} per planned meal · {money(basket.checkout / portions)} per portion.</p>}
