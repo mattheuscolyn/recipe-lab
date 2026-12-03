@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { RecipeFeedbackPanel } from './RecipeFeedback'
 import type { CanonicalIngredient } from '../domain/catalog'
 import type { PantryLot } from '../domain/personalData'
 import { localDateForInstant } from '../domain/planningV3'
@@ -104,6 +105,7 @@ export function WeeklyCooking({ plan, operations, pantry, ingredients, onUpdate 
         return <article key={meal.mealRequirementId}>
           <strong>{meal.meal} · {titles.get(meal.recipeRevisionId ?? '')}</strong>
           {eaten ? <><p>Ate {eaten.portions} {eaten.portions === 1 ? 'portion' : 'portions'}</p><details><summary>Meal feedback</summary>
+            {meal.recipeId ? <RecipeFeedbackPanel recipeId={meal.recipeId}/> : null}
             <Feedback value={eaten.feedback} onSave={(feedback) => run('Meal feedback saved.', (current) => recordMealFeedback(current, meal.mealRequirementId, feedback))}/>
           </details></> : cooked ? <details><summary>Record portions eaten</summary>
             <form className="cycle-fields" onSubmit={(event) => {

@@ -255,6 +255,10 @@
 }
 .app-shell .personal-ingredient-row { padding: .8rem 0; }
 .app-shell :is(.personal-notes, .recipe-notes) textarea { min-height: 5rem; }
+.recipe-feedback :is(.feedback-ratings, .feedback-notes) { list-style: none; padding-inline-start: 0; }
+.feedback-ratings li { margin-block: .35rem; }
+.feedback-notes li { margin-block: .75rem; }
+.feedback-notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-shell :is(.personal-roles legend, .recipe-photo-fields legend) { color: var(--ink); font-size: .95rem; text-transform: none; }
 .app-shell .personal-roles label { font-size: .95rem; }
 .app-shell .personal-confirmations label { font-size: .94rem; align-items: start; padding: .65rem; border-radius: .5rem; }

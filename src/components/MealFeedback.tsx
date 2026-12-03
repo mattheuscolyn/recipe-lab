@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RecipeFeedbackPanel } from './RecipeFeedback'
 import { loadEatingHistory, loadRecipeFeedback, saveEatingHistory, toggleRecipeFeedback, type RecordedMeal } from '../domain/householdPlanning'
 
 export function MealFeedback({ mealId, recipeId, onChange, planningOnly = false }: { mealId: string; recipeId: string; onChange?: () => void; planningOnly?: boolean }) {
@@ -39,6 +40,7 @@ export function MealFeedback({ mealId, recipeId, onChange, planningOnly = false 
     </div>
     {record ? <small>{new Date(record.servedAt).toLocaleString()} · {record.feedback}</small> : null}
     </> : null}
+    <RecipeFeedbackPanel recipeId={recipeId} onChange={onChange}/>
     {message ? <small role="status">{message}</small> : null}
   </details>
 }
