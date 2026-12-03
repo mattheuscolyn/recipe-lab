@@ -3,6 +3,7 @@ export const curationKey = 'recipe-lab.recipe-curation.v1'
 export const migrationReceiptKey = 'recipe-lab.cloud-import.v1'
 export const recipePhotosKey = 'recipe-lab.recipe-photos.v1'
 export const sharedRatingsKey = 'recipe-lab.shared-ratings.read-only'
+export const sharedRecipeCatalogKey = 'recipe-lab.shared-catalog.read-only'
 
 export const householdKeys = [
   'recipe-lab.personal.v1', 'recipe-lab.personal.v3',

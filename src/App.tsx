@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import './App.css'
 import './workspace.css'
-import { appStorage } from './cloud/storage'
+import { appStorage, sharedRecipeCatalogKey } from './cloud/storage'
 import { PersonalRecipeForm } from './components/PersonalRecipeForm'
 import { IngredientsPage } from './components/IngredientsPage'
 import { PantryLotDialog } from './components/PantryLotDialog'
@@ -33,6 +33,7 @@ function CuratedLibrary() {
 }
 
 export default function App({ account, accountNotice }: { account?: ReactNode; accountNotice?: ReactNode }) {
+  const sharedRecipes = appStorage().getItem(sharedRecipeCatalogKey) === 'true'
   const [section, setSection] = useState<Section>('library')
   const [classic] = useState(() => loadPersonalData(appStorage()).data)
   const [savedData] = useState(() => loadPersonalDataV3(appStorage(), classic))
@@ -120,7 +121,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
     {accountNotice}
     {stock.error || savedData.error ? <div className="storage-banner" role="status">{stock.error ?? savedData.error}</div> : null}
     {section === 'library' ? <main className="content-page library-page" id="my-recipes">
-      <div className="page-heading"><div><h1>My Recipes</h1></div></div>
+      <div className="page-heading"><div><h1>My Recipes</h1>{sharedRecipes ? <p>Shared recipe library. Recipe edits are visible to both accounts.</p> : null}</div></div>
       <CuratedLibrary/>
     </main> : null}
     {section === 'plan' ? <V3PlannerPreview current={current} pantryLots={pantry} operations={operations} onOperations={updateOperations} weekStart={weekStart} onWeekChange={setWeekStart} onGrocery={() => setSection('grocery')} onManageRecipes={() => setSection('library')}/> : null}
