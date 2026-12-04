@@ -14,6 +14,12 @@ export const productSchema = z.object({
   variantId: z.string(),
   source: z.enum(['manual', 'open-food-facts']),
 })
+export const PRODUCT_METADATA_KEY = 'recipe-lab.pantry-products.v1'
+export const productMetadataSchema = z.object({
+  version: z.literal(1),
+  products: z.record(z.string().regex(/^\d{8,14}$/), productSchema),
+  lotBarcodes: z.record(z.string(), z.string().regex(/^\d{8,14}$/)),
+})
 export type PantryProduct = z.infer<typeof productSchema>
 const responseSchema = z.object({ product: z.object({ product_name: z.string().trim().min(1) }) })
 const requests: number[] = []

@@ -156,14 +156,16 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
           {pantryLots.map((lot) => {
             const ingredient = ingredientMap.get(lot.canonicalIngredientId)
             const variant = ingredient?.variants.find(({ id }) => id === lot.variantId)
+            const product = lot.barcode ? operations.products?.[lot.barcode] : undefined
             const dateState = pantryDateState(lot.bestBy, todayIso())
             return <article className={`pantry-card ${dateState}`} key={lot.id}>
               <header>
-                <div><h2>{(lot.barcode && operations.products?.[lot.barcode]?.name) || ingredient?.displayName || lot.canonicalIngredientId}</h2><p>{variant?.label ?? lot.variantId}</p></div>
+                <div><h2>{product?.name ?? ingredient?.displayName ?? lot.canonicalIngredientId}</h2><p>{variant?.label ?? lot.variantId}</p></div>
                 <span className="date-status">{dateState === 'expired' ? 'Past best-by' : dateState === 'soon' ? 'Use soon' : dateState === 'later' ? 'Dated' : 'No date'}</span>
               </header>
               <strong className="pantry-quantity">{formatAmount(lot.quantity)} <small>{lot.unit}</small></strong>
               <p className="best-by">{lot.bestBy ? `Best by ${friendlyDate(lot.bestBy, { month: 'long', day: 'numeric', year: 'numeric' })}` : 'No best-by date recorded'}</p>
+              {product?.source === 'open-food-facts' && <small>Product data from <a href={'https://world.openfoodfacts.org/product/' + lot.barcode}>Open Food Facts contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></small>}
               {lot.note ? <p className="pantry-note-text">{lot.note}</p> : null}
               <footer>
                 <button type="button" onClick={(event) => setPantryDialog({ lot, newLotId: lot.id, returnFocus: event.currentTarget })}>Edit</button>

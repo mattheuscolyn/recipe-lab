@@ -1,3 +1,4 @@
+import { PRODUCT_METADATA_KEY, productMetadataSchema } from './barcode'
 import { recipePhotosKey } from '../cloud/storage'
 import { recipePhotosSchema } from '../cloud/recipePhotos'
 import { curationKey, personalNotesKey } from '../cloud/storage'
@@ -23,6 +24,7 @@ const validators: Record<string, (raw: string) => unknown> = {
   [curationKey]: (raw) => curationSchema.parse(JSON.parse(raw)),
   [recipePhotosKey]: (raw) => recipePhotosSchema.parse(JSON.parse(raw)),
   [personalNotesKey]: (raw) => recipeNotesSchema.parse(JSON.parse(raw)),
+  [PRODUCT_METADATA_KEY]: (raw) => productMetadataSchema.parse(JSON.parse(raw)),
   [WEEKLY_OPERATIONS_KEY]: (raw) => weeklyOperationsSchema.parse(JSON.parse(raw)),
   [LOCAL_PRICES_KEY]: (raw) => priceRecordsSchema.parse(JSON.parse(raw)),
   'recipe-lab.household-prep-reviews.v1': (raw) => prepReviewSchema.array().parse(JSON.parse(raw)),

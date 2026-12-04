@@ -1,3 +1,4 @@
+import { PRODUCT_METADATA_KEY } from '../domain/barcode'
 export const personalNotesKey = 'recipe-lab.personal-recipe-notes.v1'
 export const curationKey = 'recipe-lab.recipe-curation.v1'
 export const migrationReceiptKey = 'recipe-lab.cloud-import.v1'
@@ -9,7 +10,7 @@ export const householdKeys = [
   'recipe-lab.personal.v1', 'recipe-lab.personal.v3',
   'recipe-lab.personal.v3.accepted-week', 'recipe-lab.personal.v3.accepted-week.pending',
   'recipe-lab.personal-recipes.v1', 'recipe-lab.personal-recipes.v1.import-pending',
-  'recipe-lab.weekly-operations.v1', 'recipe-lab.local-prices.v1',
+  PRODUCT_METADATA_KEY, 'recipe-lab.weekly-operations.v1', 'recipe-lab.local-prices.v1',
   'recipe-lab.household-prep-reviews.v1', 'recipe-lab.household-settings.v1',
   'recipe-lab.eating-history.v1', 'recipe-lab.generated-grocery-checks.v1',
   'recipe-lab.prep-checklist.v1', curationKey, recipePhotosKey,

@@ -1,4 +1,4 @@
-import { productSchema } from './barcode'
+import { PRODUCT_METADATA_KEY, productMetadataSchema, productSchema } from './barcode'
 import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient } from './catalog'
 import { pantryLotSchema, type PantryLot } from './personalData'
@@ -78,13 +78,38 @@ export const emptyWeeklyOperations = (): WeeklyOperations => ({ version: 1, pant
 
 export function loadWeeklyOperations(storage: Pick<Storage, 'getItem'> | null): WeeklyOperations {
   const raw = storage?.getItem(WEEKLY_OPERATIONS_KEY)
-  if (!raw) return emptyWeeklyOperations()
-  return weeklyOperationsSchema.parse(JSON.parse(raw))
+  const operations = raw ? weeklyOperationsSchema.parse(JSON.parse(raw)) : emptyWeeklyOperations()
+  const metadata = storage?.getItem(PRODUCT_METADATA_KEY)
+  if (!metadata) return operations
+  const { products, lotBarcodes } = productMetadataSchema.parse(JSON.parse(metadata))
+  return { ...operations, products, pantry: operations.pantry?.map(lot => {
+    const barcode = lotBarcodes[lot.id]
+    return barcode ? { ...lot, barcode } : lot
+  }) ?? null }
 }
 
 export function updateWeeklyOperations(storage: Storage, update: (current: WeeklyOperations) => WeeklyOperations): WeeklyOperations {
   const next = weeklyOperationsSchema.parse(update(loadWeeklyOperations(storage)))
-  storage.setItem(WEEKLY_OPERATIONS_KEY, JSON.stringify(next))
+  const { products, ...operations } = next
+  const lotBarcodes: Record<string, string> = {}
+  const pantry = operations.pantry?.map(lot => {
+    const { barcode, ...stock } = lot
+    if (barcode) lotBarcodes[lot.id] = barcode
+    return stock
+  }) ?? null
+  const rawStock = JSON.stringify({ ...operations, pantry })
+  if (products || Object.keys(lotBarcodes).length) {
+    const rawMetadata = JSON.stringify(productMetadataSchema.parse({ version: 1, products: products ?? {}, lotBarcodes }))
+    // Account storage batches synchronous changes in one compare-and-swap RPC.
+    const before = storage.getItem(PRODUCT_METADATA_KEY)
+    storage.setItem(PRODUCT_METADATA_KEY, rawMetadata)
+    try { storage.setItem(WEEKLY_OPERATIONS_KEY, rawStock) }
+    catch (error) {
+      if (before === null) storage.removeItem(PRODUCT_METADATA_KEY)
+      else storage.setItem(PRODUCT_METADATA_KEY, before)
+      throw error
+    }
+  } else storage.setItem(WEEKLY_OPERATIONS_KEY, rawStock)
   return next
 }
 
