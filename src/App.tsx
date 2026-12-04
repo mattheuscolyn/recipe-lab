@@ -1,3 +1,4 @@
+import type { PantryProduct } from './domain/barcode'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import './App.css'
 import './workspace.css'
@@ -58,20 +59,24 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
   const pantryIngredients = personalLibrary ? personalIngredientCatalog(personalLibrary, libraryIngredients) : libraryIngredients
   const ingredientMap = new Map(pantryIngredients.map((ingredient) => [ingredient.id, ingredient]))
   const [backupMessage, setBackupMessage] = useState<string | null>(null)
-  const [pantryDialog, setPantryDialog] = useState<{ lot: PantryLot | null; newLotId: string; returnFocus: HTMLElement } | null>(null)
+  const [pantryDialog, setPantryDialog] = useState<{ scanning?: boolean; bulk?: boolean; lot: PantryLot | null; newLotId: string; returnFocus: HTMLElement } | null>(null)
   const pantryAddButtonRef = useRef<HTMLButtonElement>(null)
   const [pantryQuery, setPantryQuery] = useState('')
   const [pantryFilter, setPantryFilter] = useState<'all' | 'soon' | 'none'>('all')
   const [deletePantryId, setDeletePantryId] = useState<string | null>(null)
 
-  const savePantryLot = (lot: PantryLot) => {
+  const savePantryLot = (lot: PantryLot, product?: PantryProduct, continuous?: boolean) => {
     try {
       updateOperations((state) => {
         const lots = state.pantry ?? originalPantry
-        return { ...state, pantry: lots.some(({ id }) => id === lot.id) ? lots.map((item) => item.id === lot.id ? lot : item) : [...lots, lot] }
+        return { ...state, ...(product && lot.barcode ? { products: { ...state.products, [lot.barcode]: product } } : {}), pantry: lots.some(({ id }) => id === lot.id) ? lots.map((item) => item.id === lot.id ? lot : item) : [...lots, lot] }
       })
       setBackupMessage(null)
     } catch (error) { setBackupMessage(error instanceof Error ? error.message : 'Could not save pantry stock.'); return }
+    if (continuous && pantryDialog) {
+      setPantryDialog({ ...pantryDialog, bulk: true, newLotId: 'pantry-lot-' + crypto.randomUUID() })
+      return
+    }
     setPantryDialog(null)
     window.requestAnimationFrame(() => pantryAddButtonRef.current?.focus())
   }
@@ -91,7 +96,8 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
     return pantry.filter((lot) => {
       const ingredient = ingredientMap.get(lot.canonicalIngredientId)
       const variant = ingredient?.variants.find(({ id }) => id === lot.variantId)
-      const text = `${ingredient?.displayName ?? ''} ${variant?.label ?? ''} ${lot.note}`.toLowerCase()
+      const product = lot.barcode && operations.products?.[lot.barcode]
+      const text = `${product ? product.name : ''} ${ingredient?.displayName ?? ''} ${variant?.label ?? ''} ${lot.note}`.toLowerCase()
       const dateState = pantryDateState(lot.bestBy, todayIso())
       const matchesFilter = pantryFilter === 'all' || (pantryFilter === 'soon' && (dateState === 'expired' || dateState === 'soon')) || (pantryFilter === 'none' && dateState === 'none')
       return matchesFilter && text.includes(pantryQuery.trim().toLowerCase())
@@ -129,6 +135,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
     {section === 'pantry' ? <main className="content-page pantry-page">
       <div className="page-heading">
         <div><h1>Pantry</h1><p>Track what you have and what to use soon.</p></div>
+        <button type="button" onClick={event => setPantryDialog({ scanning: true, lot: null, newLotId: 'pantry-lot-' + crypto.randomUUID(), returnFocus: event.currentTarget })}>Scan barcode</button>
         <button ref={pantryAddButtonRef} type="button" className="primary" onClick={(event) => openNewPantryLot(event.currentTarget)}>Add pantry item</button>
       </div>
       {pantry.length ? <>
@@ -152,7 +159,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
             const dateState = pantryDateState(lot.bestBy, todayIso())
             return <article className={`pantry-card ${dateState}`} key={lot.id}>
               <header>
-                <div><h2>{ingredient?.displayName ?? lot.canonicalIngredientId}</h2><p>{variant?.label ?? lot.variantId}</p></div>
+                <div><h2>{(lot.barcode && operations.products?.[lot.barcode]?.name) || ingredient?.displayName || lot.canonicalIngredientId}</h2><p>{variant?.label ?? lot.variantId}</p></div>
                 <span className="date-status">{dateState === 'expired' ? 'Past best-by' : dateState === 'soon' ? 'Use soon' : dateState === 'later' ? 'Dated' : 'No date'}</span>
               </header>
               <strong className="pantry-quantity">{formatAmount(lot.quantity)} <small>{lot.unit}</small></strong>
@@ -194,7 +201,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
       <WeekNavigation weekStart={weekStart} onChange={setWeekStart}/>
     </section></main> : null}
     <footer className="app-footer"><span>Recipe Lab · Private account</span></footer>
-    {pantryDialog ? <PantryLotDialog ingredients={pantryIngredients} lot={pantryDialog.lot} newLotId={pantryDialog.newLotId} returnFocus={pantryDialog.returnFocus} onClose={() => setPantryDialog(null)} onSave={savePantryLot}/> : null}
+    {pantryDialog ? <PantryLotDialog key={pantryDialog.newLotId} scanning={pantryDialog.scanning} bulk={pantryDialog.bulk} products={operations.products} ingredients={pantryIngredients} lot={pantryDialog.lot} newLotId={pantryDialog.newLotId} returnFocus={pantryDialog.returnFocus} onClose={() => setPantryDialog(null)} onSave={savePantryLot}/> : null}
   </div>
 }
 

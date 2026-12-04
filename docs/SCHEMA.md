@@ -65,3 +65,7 @@ Checkout subtotals preserve observed, sample and other recorded price amounts.
 Personal recipe revisions may include an optional `inferredBatchBasis` with the publisher yield bounds, inferred nutrition serving count, confidence, portion role, and optional original-batch volume in cups. The publisher per-serving metrics and the household planning yield remain separate. Existing revisions without this optional field retain their previous behavior and schema version.
 
 New revisions with this basis use planning portions as their batch output and leave original ingredient quantities unchanged. Multiplying the publisher values by the inferred count gives original-batch nutrition. The cooking multiplier applies to both ingredients and nutrition. Divide scaled nutrition by the planning portions produced. Grocery purchases round to whole packages after calculating ingredient demand.
+
+### Barcode inventory
+
+Weekly operations v1 accepts an optional products dictionary in the current kitchen. Keys are barcode strings. UPC-A and its zero-prefixed EAN-13 share a key. Each entry stores the reviewed name, source, ingredient and variant. Pantry lots optionally reference that key and retain their own ID, quantity, unit, date and note. The existing weekly-operations commit saves both changes together. Legacy lots and documents need no conversion. Older clients can strip these optional fields when rewriting the record.

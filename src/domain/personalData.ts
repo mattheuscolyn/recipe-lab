@@ -22,6 +22,7 @@ export const mealSlotSchema = z.object({
 
 export const pantryLotSchema = z.object({
   id: z.string().min(1).max(120),
+  barcode: z.string().regex(/^\d{8,14}$/).optional(),
   canonicalIngredientId: z.string().regex(/^ingredient-[a-z0-9-]+$/),
   variantId: z.string().regex(/^variant-[a-z0-9-]+$/),
   quantity: z.number().positive().finite(),

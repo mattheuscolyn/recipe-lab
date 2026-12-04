@@ -23,3 +23,13 @@ Pantry coverage is an estimate for the currently viewed week. Scheduling meals, 
 5. Add another lot with a different date, edit it, and delete it explicitly.
 
 Later work may add purchase records, explicit consumption, multiweek allocation, external spreadsheet synchronization, or notifications. None are part of this MVP.
+
+## Scanning in the signed-in app
+
+Open **Pantry → Scan barcode**. Allow camera access or type the printed EAN/UPC. Review the product name, choose its pantry ingredient and variant, and enter the remaining quantity in a compatible unit. Best-by stays optional. Choose **Scan another after saving** to start a fresh lot after each confirmation. Each save receives its own lot ID. A repeated scan reuses the product mapping even after all its lots have been consumed.
+
+The signed-in app loads the account owner's personal kitchen. Its weekly operations record contains pantry, purchases and cooking history. The shared recipe library has separate authorization. Product mappings use the current pantry's scope. Cross-account pantry sharing requires a separately reviewed ownership and membership design.
+
+ZXing reads the camera locally. On a catalog miss the app sends the barcode to Open Food Facts and requests the product name. Provider failures and misses allow manual naming. Product names sourced from Open Food Facts use the Database Contents License, and the source database uses ODbL. Confirm the provider usage form and terms before release. The per-tab limit is 15 reads per minute. The provider applies its own per-IP limit across clients. [Open Food Facts API guide](https://openfoodfacts.github.io/openfoodfacts-server/api/)
+
+Before release, export the kitchen backup, close older editing tabs, run the quality and RLS suites, and check a physical iPhone on HTTPS with two differently dated packages. Confirm the sync indicator and reload. A merge to main deploys Pages automatically. For rollback, export any scanned stock first, revert the feature commit through review and reload all clients. Old clients retain the standard lot fields but can drop the optional product dictionary and barcode links on their next write. Keep the export for later recovery.

@@ -1,3 +1,4 @@
+import { productSchema } from './barcode'
 import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient } from './catalog'
 import { pantryLotSchema, type PantryLot } from './personalData'
@@ -42,6 +43,7 @@ const eatenSchema = z.object({
 export const weeklyOperationsSchema = z.object({
   version: z.literal(1),
   pantry: z.array(pantryLotSchema).nullable(),
+  products: z.record(z.string().regex(/^\d{8,14}$/), productSchema).optional(),
   purchases: z.record(z.string(), z.array(z.object({ lotId: z.string(), purchasedAt: z.iso.datetime(), amount: positive, unit: unitCodeSchema }))),
   cooked: z.record(z.string(), cookedSchema),
   eaten: z.record(z.string(), eatenSchema),
