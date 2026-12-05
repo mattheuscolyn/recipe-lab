@@ -40,5 +40,5 @@ export async function lookupProduct(code: string, signal: AbortSignal) {
     if (status === 429) throw new Error('Lookup limit reached.')
     throw new Error('Lookup unavailable.')
   }
-  return z.object({name: z.string().trim().min(1).max(200)}).parse(data).name
+  return z.object({packageSize: productSchema.shape.packageSize.catch(undefined), name: z.string().trim().min(1).max(200)}).parse(data)
 }
