@@ -1,3 +1,4 @@
+import { PantryOfferLinks } from './PantryOfferLinks'
 import { IngredientEditor } from './IngredientEditor'
 import { unitLabel } from '../domain/unitLabel'
 import { BarcodeCamera } from './BarcodeCamera'
@@ -184,6 +185,13 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
         </fieldset>
         {source === 'open-food-facts' && <p>Product data from <a href={'https://world.openfoodfacts.org/product/' + code}>Open Food Facts</a> (ODbL).</p>}
         <label><input type="checkbox" checked={continuous} onChange={event => setContinuous(event.target.checked)}/> Scan another after saving</label></>}
+      {(() => {
+        const barcode = code || lot?.barcode
+        const saved = barcode && products[barcode]
+        if (!barcode || !saved || !saved.packageSize || saved.ingredientId !== ingredient?.id || saved.variantId !== variantId) return null
+        if (scanning && (name !== saved.name || saved.packageSize.amount !== sizeAmount || saved.packageSize.unit !== packageUnit)) return null
+        return <PantryOfferLinks key={JSON.stringify([barcode,saved.ingredientId,saved.variantId,saved.packageSize])} barcode={barcode} product={saved}/>
+      })()}
       <label className="pantry-search"><span>Ingredient</span><input aria-label="Search pantry ingredients" value={query} onChange={(event) => { setQuery(event.target.value); if (event.target.value !== ingredient?.displayName) setIngredient(null) }} placeholder="Search the ingredient catalog…" autoComplete="off"/></label>
       {!ingredient ? <div className="ingredient-results" aria-label="Matching ingredients">{results.map((candidate) => <button type="button" key={candidate.id} onClick={() => chooseIngredient(candidate)}><strong>{candidate.displayName}</strong><small>{candidate.variants.map(({ label }) => label).join(' · ')}</small></button>)}{!results.length ? <p>No catalog ingredients match that search.</p> : null}</div> : <button className="chosen-ingredient" type="button" onClick={() => setIngredient(null)}><span><strong>{ingredient.displayName}</strong><small>Change ingredient</small></span>✓</button>}
       {!ingredient && <button type="button" ref={createTrigger} onClick={() => { setIngredientError(''); setCreating(true) }}>Create pantry ingredient</button>}
