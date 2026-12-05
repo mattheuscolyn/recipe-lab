@@ -35,6 +35,41 @@ function packageFromLabel(label: unknown) {
   if (unit && Number.isFinite(amount) && amount > 0) return { amount, unit }
 }
 
+type LabelSize = NonNullable<ReturnType<typeof packageFromLabel>>
+const measures: Record<string, [string, number]> = {
+  g:['mass',1], kg:['mass',1000], oz_mass:['mass',28.349523125], lb:['mass',453.59237],
+  ml:['volume',1], l:['volume',1000], fl_oz:['volume',29.5735295625],
+}
+
+function sameSize(a: LabelSize, b: LabelSize) {
+  const [dimension, factor] = measures[a.unit]
+  const [otherDimension, otherFactor] = measures[b.unit]
+  return dimension === otherDimension && Math.abs(a.amount * factor - b.amount * otherFactor) <= a.amount * factor * 0.005
+}
+
+function supportedPackage(item: Record<string, unknown>) {
+  const size = packageFromLabel(item.quantity)
+  if (!size) return
+  const parts = Array.isArray(item.packagings) ? item.packagings : []
+  let singlePackage = false
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') continue
+    if (part.number_of_units != null && Number(part.number_of_units) !== 1) return
+    if (!part.quantity_per_unit) continue
+    const perUnit = packageFromLabel(part.quantity_per_unit)
+    if (!perUnit || !sameSize(size, perUnit)) return
+    singlePackage = parts.length === 1 && Number(part.number_of_units) === 1
+  }
+  const servingLabels = typeof item.serving_size === 'string'
+    ? item.serving_size.match(/\d+(?:\.\d+)?\s*(?:fl oz|kg|ml|oz|lb|g|l)\b/gi) ?? [] : []
+  servingLabels.push(String(item.serving_quantity) + ' ' + String(item.serving_quantity_unit))
+  const matchesServing = servingLabels.some(label => {
+    const serving = packageFromLabel(label)
+    return serving && sameSize(size, serving)
+  })
+  return matchesServing && !singlePackage ? undefined : size
+}
+
 export async function lookup(request: Request, env: {enabled: boolean; url: string; key: string; contact: string}, send = fetch) {
   const reply = (status: number, suggestion?: {name: string; packageSize?: ReturnType<typeof packageFromLabel>}) => new Response(suggestion ? JSON.stringify(suggestion) : null,
     {status, headers: {...cors, 'Content-Type':'application/json'}})
@@ -60,7 +95,7 @@ export async function lookup(request: Request, env: {enabled: boolean; url: stri
     const reserved = JSON.parse(await boundedText(slot.body,32))
     if (reserved !== true) return reply(reserved===false ? 429 : 503)
     const endpoint = new URL('https://world.openfoodfacts.org/api/v3.6/product/'+code+'.json')
-    endpoint.searchParams.set('fields','product_name,brands,quantity')
+    endpoint.searchParams.set('fields','product_name,brands,quantity,serving_size,serving_quantity,serving_quantity_unit,packagings')
     const product = await send(endpoint,{headers:{'User-Agent':'RecipeLab/0.3 ('+env.contact+')'},credentials:'omit',
       referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(6000)})
     if (!product.ok) return reply(product.status===404 || product.status===429 ? product.status : 503)
@@ -71,6 +106,6 @@ export async function lookup(request: Request, env: {enabled: boolean; url: stri
     const distinctBrand = brand && brand.length <= 80 && !/[,;|]/.test(brand) &&
       !name.toLowerCase().includes(brand.toLowerCase())
     return reply(200, {name: (distinctBrand ? brand + ' ' + name : name).slice(0,200),
-      packageSize: packageFromLabel(item.quantity)})
+      packageSize: supportedPackage(item)})
   } catch { return reply(503) }
 }
