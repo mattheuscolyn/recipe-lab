@@ -29,7 +29,7 @@ it.each(['found', 'unknown', 'offline', 'limited', 'disabled'])('reviews and per
   click('Scan barcode')
   enter('Barcode', '036000291452')
   click('Look up barcode')
-  await waitFor(() => expect(screen.getByLabelText('Product name')).toBeEnabled())
+  await waitFor(() => expect(screen.queryByText('Looking up product…')).toBeNull())
   expect(screen.getByLabelText('Product name')).toHaveValue(mode === 'found' ? 'Garlic pack' : '')
   if (mode === 'disabled') expect(screen.getByText(/^External lookup is off/)).toBeVisible()
   if (mode === 'limited') expect(screen.getByText(/^Lookup limit reached/)).toBeVisible()
@@ -115,4 +115,29 @@ it('creates a recipe-less ingredient and recalls different labeled sizes without
   const catalog = JSON.parse(localStorage.getItem('recipe-lab.personal-recipes.v1')!)
   expect(catalog.recipes).toEqual([])
   expect(catalog.customIngredients).toHaveLength(1)
+})
+
+it('preserves edits during lookup and ignores a response after closing the scanner', async () => {
+  vi.stubEnv('VITE_OPEN_FOOD_FACTS_LOOKUP','true')
+  const response = () => ({data:{name:"Kellogg's Raisin Bran",packageSize:{amount:20.9,unit:'oz_mass'}}})
+  let finish!: (value: ReturnType<typeof response>) => void
+  invoke.mockImplementation(() => new Promise(resolve => {finish = resolve}))
+  render(<App/>)
+  click('Pantry')
+  const scan = () => { click('Scan barcode'); enter('Barcode','0041192103810'); click('Look up barcode') }
+  scan()
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
+  const stale = finish
+  click('Close pantry item editor')
+  scan()
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2))
+  stale(response())
+  enter('Product name','My cereal')
+  enter('Labeled package amount','18')
+  enter('Package unit','oz_mass')
+  finish(response())
+  await screen.findByText(/^Product suggestion/)
+  expect(screen.getByLabelText('Product name')).toHaveValue('My cereal')
+  expect(screen.getByLabelText('Labeled package amount')).toHaveValue(18)
+  expect(screen.getByLabelText('Package unit')).toHaveValue('oz_mass')
 })
