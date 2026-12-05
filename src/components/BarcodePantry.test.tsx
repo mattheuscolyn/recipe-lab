@@ -4,7 +4,9 @@ import App from '../App'
 import { normalizeBarcode } from '../domain/barcode'
 import { loadWeeklyOperations, WEEKLY_OPERATIONS_KEY } from '../domain/weeklyOperations'
 
-beforeEach(() => localStorage.clear())
+const invoke = vi.hoisted(() => vi.fn())
+vi.mock('../cloud/supabase', () => ({ getAccountClient: () => ({ functions: { invoke } }) }))
+beforeEach(() => { localStorage.clear(); invoke.mockReset() })
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -18,13 +20,10 @@ it('recognizes equivalent UPC and EAN codes and rejects invalid checksums', () =
   expect(normalizeBarcode('036000291453')).toBeNull()
 })
 
-it.each(['found', 'unknown', 'offline', 'disabled'])('reviews and persists two distinct lots after a %s lookup', async mode => {
+it.each(['found', 'unknown', 'offline', 'limited', 'disabled'])('reviews and persists two distinct lots after a %s lookup', async mode => {
   vi.stubEnv('VITE_OPEN_FOOD_FACTS_LOOKUP', mode === 'disabled' ? '' : 'true')
-  const lookup = vi.fn(async () => {
-    if (mode === 'offline') throw new Error('offline')
-    return mode === 'found' ? Response.json({ product: { product_name: 'Garlic pack' } }) : new Response(null, { status: 404 })
-  })
-  vi.stubGlobal('fetch', lookup)
+  invoke.mockImplementation(async () => mode === 'found' ? { data: {name: 'Garlic pack'} }
+    : {error: {context: {status: mode === 'unknown' ? 404 : mode === 'limited' ? 429 : 503}}})
   const app = render(<App/>)
   click('Pantry')
   click('Scan barcode')
@@ -33,6 +32,7 @@ it.each(['found', 'unknown', 'offline', 'disabled'])('reviews and persists two d
   await waitFor(() => expect(screen.getByLabelText('Product name')).toBeEnabled())
   expect(screen.getByLabelText('Product name')).toHaveValue(mode === 'found' ? 'Garlic pack' : '')
   if (mode === 'disabled') expect(screen.getByText(/^External lookup is off/)).toBeVisible()
+  if (mode === 'limited') expect(screen.getByText(/^Lookup limit reached/)).toBeVisible()
   enter('Product name', 'Farm garlic')
   enter('Search pantry ingredients', 'Garlic')
   fireEvent.click(screen.getAllByRole('button', { name: /^Garlic /i })[0])
@@ -67,5 +67,5 @@ it.each(['found', 'unknown', 'offline', 'disabled'])('reviews and persists two d
   enter('Barcode', '036000291452')
   click('Look up barcode')
   expect(screen.getByLabelText('Product name')).toHaveValue('Farm garlic')
-  expect(lookup).toHaveBeenCalledTimes(mode === 'disabled' ? 0 : 1)
+  expect(invoke).toHaveBeenCalledTimes(mode === 'disabled' ? 0 : 1)
 })

@@ -96,8 +96,9 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
       setName(value ?? '')
       setSource(value ? 'open-food-facts' : 'manual')
       setNotice(value ? 'Review the product and choose its pantry ingredient.' : 'Unknown product. Enter its name and choose an ingredient.')
-    }).catch(() => {
-      if (pending.current === controller) setNotice('Lookup unavailable. Enter product details manually.')
+    }).catch(error => {
+      if (pending.current === controller) setNotice(error instanceof Error && error.message === 'Lookup limit reached.'
+        ? 'Lookup limit reached. Try again later or enter product details manually.' : 'Lookup unavailable. Enter product details manually.')
     }).finally(() => { clearTimeout(timer); if (pending.current === controller) setLoading(false) })
   }, [ingredients, products])
   const submit = (event: FormEvent) => {
