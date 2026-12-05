@@ -38,6 +38,7 @@ begin
  if not exists(select 1 from storage.objects where name=current_setting('test.workspace_photo')) then raise exception 'Owner photo unavailable'; end if;
  if not ((initial->>'recipe-lab.legacy-ingredient-refs.read-only')::jsonb @> '[{"ingredientId":"ingredient-rye","variantId":"variant-rye-flour"}]') then raise exception 'Legacy ingredient reference lost'; end if;
  if scope is null or initial ? 'recipe-lab.weekly-operations.v1' or initial->>'recipe-lab.recipe-photos.v1' <> '{"ref":"private-photo"}' then raise exception 'Initial workspace'; end if;
+ if public.recipe_lab_reserve_lookup() is distinct from true then raise exception 'Member reservation failed'; end if;
  next_version:=public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,changes,version);
  if public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,changes,version) is distinct from next_version then raise exception 'Replay'; end if;
  begin
@@ -45,6 +46,7 @@ begin
   raise exception 'Legacy client overwrote stock';
  exception when serialization_failure then null; end;
  perform pg_temp.actor(2);
+ if public.recipe_lab_reserve_lookup() is distinct from false then raise exception 'Budget not shared'; end if;
  shared:=pg_temp.workspace();
  if exists(select 1 from storage.objects where name=current_setting('test.workspace_photo')) then raise exception 'Photo scope widened'; end if;
  if shared->>'recipe-lab.weekly-operations.v1' is distinct from '{"pantry":[]}'
@@ -58,6 +60,9 @@ begin
  exception when serialization_failure then null; end;
  perform public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,'[{"key":"recipe-lab.pantry-products.v1","after":"{}"}]',next_version);
  perform pg_temp.actor(3);
+ begin
+   perform public.recipe_lab_reserve_lookup(); raise exception 'Outsider reservation';
+ exception when insufficient_privilege then null; end;
  if pg_temp.workspace() ? 'recipe-lab.workspace.read-only' or recipe_lab_private.operational_read(scope) is not null then raise exception 'Outsider read'; end if;
  begin
   perform public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,changes,next_version);
@@ -69,6 +74,10 @@ update recipe_lab_private.operational_workspace set second_active=false;
 set local role authenticated;
 select pg_temp.actor(2);
 do $$ begin
+ begin
+   perform public.recipe_lab_reserve_lookup(); raise exception 'Revoked member reservation';
+ exception when insufficient_privilege then null; end;
+ if has_function_privilege('anon','public.recipe_lab_reserve_lookup()','execute') then raise exception 'Anonymous reservation'; end if;
  if not recipe_lab_private.is_approved() or recipe_lab_private.operational_scope() is not null then raise exception 'Workspace-only revocation'; end if;
 end $$;
 reset role;

@@ -21,9 +21,6 @@ export const productMetadataSchema = z.object({
   lotBarcodes: z.record(z.string(), z.string().regex(/^\d{8,14}$/)),
 })
 export type PantryProduct = z.infer<typeof productSchema>
-const responseSchema = z.object({ product: z.object({ product_name: z.string().trim().min(1) }) })
-const requests: number[] = []
-
 export function externalLookupEnabled() {
   return import.meta.env.VITE_OPEN_FOOD_FACTS_LOOKUP === 'true'
 }
@@ -31,16 +28,15 @@ export function externalLookupEnabled() {
 export async function lookupProduct(code: string, signal: AbortSignal) {
   if (!externalLookupEnabled()) throw new Error('External lookup is off.')
   if (!normalizeBarcode(code)) throw new Error('Invalid barcode.')
-  const now = Date.now()
-  while (requests.length && requests[0] <= now - 60_000) requests.shift()
-  if (requests.length >= 15) throw new Error('Lookup limit reached.')
-  requests.push(now)
-  const url = new URL('https://world.openfoodfacts.org/api/v3.6/product/' + code + '.json')
-  url.searchParams.set('fields', 'product_name')
-  url.searchParams.set('User-Agent', 'RecipeLab/0.3 (https://github.com/mattheuscolyn/recipe-lab)')
-  const result = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal })
-  if (result.status === 404) return null
-  if (!result.ok) throw new Error('Lookup unavailable.')
-  const data = responseSchema.safeParse(await result.json())
-  return data.success ? data.data.product.product_name.slice(0, 200) : null
+  const { getAccountClient } = await import('../cloud/supabase')
+  const { data, error } = await getAccountClient().functions.invoke('household-barcode', {
+    body: { barcode: code }, signal,
+  })
+  if (error) {
+    const status = error.context?.status
+    if (status === 404) return null
+    if (status === 429) throw new Error('Lookup limit reached.')
+    throw new Error('Lookup unavailable.')
+  }
+  return z.object({name: z.string().trim().min(1).max(200)}).parse(data).name
 }
