@@ -26,6 +26,7 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
   const [notice, setNotice] = useState('')
   const [source, setSource] = useState<PantryProduct['source']>('manual')
   const [loading, setLoading] = useState(false)
+  const edits = useRef({name: false, size: false})
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => { pending.current?.abort(); pending.current = null }, [])
   const initialIngredient = lot ? ingredients.find(({ id }) => id === lot.canonicalIngredientId) ?? null : null
@@ -88,6 +89,8 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
   const acceptCode = useCallback((value: string) => {
     const code = normalizeBarcode(value)
     if (!code) { setNotice('Enter a valid UPC or EAN, including its check digit.'); return }
+    pending.current?.abort()
+    pending.current = null
     setCode(code)
     const cached = products[code]
     if (cached) {
@@ -123,9 +126,13 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
     setNotice('Looking up product…')
     void lookupProduct(code, controller.signal).then(value => {
       if (pending.current !== controller) return
-      setName(value ?? '')
+      if (!edits.current.name && value) setName(value.name)
+      if (!edits.current.size && value?.packageSize) {
+        setPackageAmount(String(value.packageSize.amount))
+        setPackageUnit(value.packageSize.unit)
+      }
       setSource(value ? 'open-food-facts' : 'manual')
-      setNotice(value ? 'Review the product and choose its pantry ingredient.' : 'Unknown product. Enter its name and choose an ingredient.')
+      setNotice(value ? 'Product suggestion. Check the name and full package size against your label.' : 'Unknown product. Enter its name and choose an ingredient.')
     }).catch(error => {
       if (pending.current === controller) setNotice(error instanceof Error && error.message === 'Lookup limit reached.'
         ? 'Lookup limit reached. Try again later or enter product details manually.' : 'Lookup unavailable. Enter product details manually.')
@@ -171,10 +178,10 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
       {ingredientError && <p role="alert">{ingredientError}</p>}
     </section>}
     {(!scanning || code) && <form hidden={creating} onSubmit={submit}>
-      {scanning && <><p>Barcode {code}</p><label>Product name<input required maxLength={200} disabled={loading} value={name} onChange={event => setName(event.target.value)}/></label>
+      {scanning && <><p>Barcode {code}</p><label>Product name<input required maxLength={200} value={name} onChange={event => { edits.current.name = true; setName(event.target.value) }}/></label>
         <fieldset className="pantry-package"><legend>Full package (optional)</legend>
-          <label>Labeled package amount<input type="number" min="0" step="any" inputMode="decimal" value={packageAmount} onChange={event => setPackageAmount(event.target.value)}/></label>
-          <label>Package unit<select required={Boolean(packageAmount)} value={packageUnit} onChange={event => setPackageUnit(event.target.value as UnitCode | '')}><option value="">Choose unit</option>{unitCodeSchema.options.map(value => <option key={value} value={value}>{unitLabel(value)}</option>)}</select></label>
+          <label>Labeled package amount<input type="number" min="0" step="any" inputMode="decimal" value={packageAmount} onChange={event => { edits.current.size = true; setPackageAmount(event.target.value) }}/></label>
+          <label>Package unit<select required={Boolean(packageAmount)} value={packageUnit} onChange={event => { edits.current.size = true; setPackageUnit(event.target.value as UnitCode | '') }}><option value="">Choose unit</option>{unitCodeSchema.options.map(value => <option key={value} value={value}>{unitLabel(value)}</option>)}</select></label>
         </fieldset>
         {source === 'open-food-facts' && <p>Product data from <a href={'https://world.openfoodfacts.org/product/' + code}>Open Food Facts</a> (ODbL).</p>}
         <label><input type="checkbox" checked={continuous} onChange={event => setContinuous(event.target.checked)}/> Scan another after saving</label></>}
