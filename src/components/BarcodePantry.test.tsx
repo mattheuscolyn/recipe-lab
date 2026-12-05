@@ -94,6 +94,8 @@ it('creates a recipe-less ingredient and recalls different labeled sizes without
   enter('Best-by date', '2027-01-01')
   click('Add to pantry')
   start('036000291452')
+  expect(screen.getByLabelText('Pantry quantity')).toHaveValue(null)
+  click('Use full package')
   expect(screen.getByLabelText('Pantry quantity')).toHaveValue(20)
   expect(screen.getByLabelText('Best-by date')).toHaveValue('')
   click('Add to pantry')
