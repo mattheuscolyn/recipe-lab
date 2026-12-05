@@ -18,11 +18,11 @@ export function BarcodeCamera({ onCode }: { onCode: (code: string) => void }) {
     }
     async function start() {
       try {
-        const [{ BrowserMultiFormatOneDReader }, { BarcodeFormat, DecodeHintType }, { default: UPCEReader }] = await Promise.all([
-          import('@zxing/browser'), import('@zxing/library'), import('@zxing/library/esm/core/oned/UPCEReader'),
+        const [{ PantryBarcodeReader }, { BarcodeFormat, DecodeHintType }, { default: UPCEReader }] = await Promise.all([
+          import('../domain/PantryBarcodeReader'), import('@zxing/library'), import('@zxing/library/esm/core/oned/UPCEReader'),
         ])
         const formats = [BarcodeFormat.EAN_8, BarcodeFormat.EAN_13, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]
-        const reader = new BrowserMultiFormatOneDReader(new Map([[DecodeHintType.POSSIBLE_FORMATS, formats]]))
+        const reader = new PantryBarcodeReader(new Map([[DecodeHintType.POSSIBLE_FORMATS, formats]]))
         if (done) return
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
         if (done || !video.current) { stop(); return }
