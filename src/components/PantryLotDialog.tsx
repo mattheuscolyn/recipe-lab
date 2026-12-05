@@ -1,5 +1,5 @@
 import { BarcodeCamera } from './BarcodeCamera'
-import { lookupProduct, normalizeBarcode, type PantryProduct } from '../domain/barcode'
+import { externalLookupEnabled, lookupProduct, normalizeBarcode, type PantryProduct } from '../domain/barcode'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { CanonicalIngredient, UnitCode } from '../domain/catalog'
 import { isSelectableIngredient } from '../domain/ingredientNames'
@@ -82,6 +82,10 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
       setNotice('Found in your product catalog.')
       return
     }
+    if (!externalLookupEnabled()) {
+      setNotice('External lookup is off. Enter the product name and choose a pantry ingredient.')
+      return
+    }
     const controller = new AbortController()
     pending.current = controller
     const timer = setTimeout(() => controller.abort(), 6500)
@@ -110,7 +114,7 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
     {scanning && !code ? <form onSubmit={event => { event.preventDefault(); acceptCode(typed) }}>
       <BarcodeCamera onCode={acceptCode}/>
       <label>Barcode<input inputMode="numeric" value={typed} onChange={event => setTyped(event.target.value)} required/></label>
-      <button type="submit">Look up barcode</button><p>Unknown barcodes are sent to Open Food Facts for product lookup.</p>
+      <button type="submit">Look up barcode</button><p>{externalLookupEnabled() ? 'Unknown barcodes are sent to Open Food Facts for product lookup.' : 'Search your product catalog. Enter new products manually while external lookup is off.'}</p>
     </form> : null}
     {scanning && <p role="status">{notice}</p>}
     {(!scanning || code) && <form onSubmit={submit}>

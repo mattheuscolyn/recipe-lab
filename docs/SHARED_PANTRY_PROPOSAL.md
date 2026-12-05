@@ -6,7 +6,7 @@ The private roster names two distinct, immutable, verified Auth UUIDs. Both must
 
 ## Staged release, only after deployment authorization
 
-1. Verify required PR CI, including `npm ci && npm run check` and `bash scripts/test-supabase-rls.sh`. Confirm the provider usage form/contact decision and licensing review. Confirm the two Auth UUIDs privately against independently verified, approved accounts and the two existing catalog roles.
+1. Verify required PR CI, including `npm ci && npm run check` and `bash scripts/test-supabase-rls.sh`. Keep external lookup off for the device test. Require separate provider contact, usage and licensing review before enabling it. Confirm the two Auth UUIDs privately against independently verified, approved accounts and the two existing catalog roles.
 2. Capture private pre-release baselines for both accounts: catalog payload checksums, recipe/revision counts and IDs, photos and their accessibility, ingredient/variant IDs, recipe-to-ingredient references and each actor's feedback. Capture legacy operational document checksums. Retain baselines with restricted access. Never attach private snapshots or account identifiers to a PR.
 3. Apply the two additive migrations in timestamp order, first `20261204184959_pantry_product_metadata.sql`, then `20261204185933_shared_household_workspace.sql`. Keep the roster empty. Verify the original client works and repeat baseline checks. The new client requires both workspace RPCs.
 4. After separate release approval, merge the reviewed commit to main to run Pages deployment. Test sign-in with the roster still empty. Configure the verified pair using the database operator role, binding parameters privately:

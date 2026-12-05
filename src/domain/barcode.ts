@@ -24,7 +24,12 @@ export type PantryProduct = z.infer<typeof productSchema>
 const responseSchema = z.object({ product: z.object({ product_name: z.string().trim().min(1) }) })
 const requests: number[] = []
 
+export function externalLookupEnabled() {
+  return import.meta.env.VITE_OPEN_FOOD_FACTS_LOOKUP === 'true'
+}
+
 export async function lookupProduct(code: string, signal: AbortSignal) {
+  if (!externalLookupEnabled()) throw new Error('External lookup is off.')
   if (!normalizeBarcode(code)) throw new Error('Invalid barcode.')
   const now = Date.now()
   while (requests.length && requests[0] <= now - 60_000) requests.shift()
