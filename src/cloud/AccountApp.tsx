@@ -1,3 +1,4 @@
+import { WORKSPACE_SCOPE_KEY } from '../domain/workspaceKeys'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import './account.css'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
@@ -76,7 +77,13 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
         }
         const household = (await listHouseholds(client)).find(({ owner_id, is_personal }) => owner_id === actor && is_personal)
         if (!household) throw new Error('Your private kitchen could not be opened.')
-        const backend = backendFor(client, actor, household.id)
+        const backend = backendFor(client, actor, household.id, () => {
+          if (cancelled) return
+          storage?.close()
+          activateAccountStorage(null)
+          setWorkspace(null)
+          setLoadingError('Workspace access changed. Reopen your kitchen to continue.')
+        })
         const records = await backend.read()
         if (cancelled) return
         storage = new CloudStorage(records, backend, setStatus, { user: actor, household: household.id })
@@ -139,7 +146,7 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
       {needsAttention ? 'Sync issue' : statusText}
     </span>
     <ActionMenu label="Account" className="account-menu">
-      <div className="account-identity"><strong>{household.name}</strong><small>{email}</small></div>
+      <div className="account-identity"><strong>{storage.getItem(WORKSPACE_SCOPE_KEY) ? 'Household kitchen' : household.name}</strong><small>{email}</small></div>
       <HouseholdTransfer/>
       <button type="button" disabled={busy} onClick={() => void perform(async () => {
         await storage.reload()

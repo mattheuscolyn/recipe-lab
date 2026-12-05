@@ -1,3 +1,4 @@
+import { WORKSPACE_SCOPE_KEY } from '../domain/workspaceKeys'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { CloudConflict, type CloudBackend } from './storage'
@@ -42,17 +43,29 @@ export async function listHouseholds(client: SupabaseClient): Promise<Household[
   return householdSchema.array().parse(data)
 }
 
-export function backendFor(client: SupabaseClient, actor: string, household: string): CloudBackend {
+export function backendFor(client: SupabaseClient, actor: string, household: string, onAccessChanged?: () => void): CloudBackend {
+  let loadedScope: string | null | undefined
   return {
     read: async () => {
-      const { data, error } = await client.rpc('recipe_lab_read', { actor, household })
+      const { data, error } = await client.rpc('recipe_lab_workspace_read', { actor, household })
+      if (error?.code === '42501') onAccessChanged?.()
       if (error) throw error
-      return z.record(z.string(), z.string()).parse(data)
+      const records = z.record(z.string(), z.string()).parse(data)
+      const scope = records[WORKSPACE_SCOPE_KEY] ?? null
+      if (loadedScope !== undefined && scope !== loadedScope) {
+        onAccessChanged?.()
+        throw new Error('Workspace access changed. Reopen Recipe Lab.')
+      }
+      loadedScope = scope
+      return records
     },
-    commit: async (changes) => {
-      const { error } = await client.rpc('recipe_lab_commit', { actor, household, changes })
+    commit: async (changes, _initialImport, expectedRevision) => {
+      if (loadedScope === undefined) throw new Error('Load the workspace before saving.')
+      const { data, error } = await client.rpc('recipe_lab_workspace_commit', { actor, household, expected_scope: loadedScope, changes, expected_revision: expectedRevision ?? null })
+      if (error?.code === '42501') onAccessChanged?.()
       if (error?.code === '40001') throw new CloudConflict(error.message)
       if (error) throw error
+      if (data) return z.string().parse(data)
     },
   }
 }

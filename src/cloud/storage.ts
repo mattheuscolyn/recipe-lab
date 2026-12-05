@@ -1,3 +1,5 @@
+import { WORKSPACE_MEAL_FEEDBACK_KEY, WORKSPACE_REVISION_KEY } from '../domain/workspaceKeys'
+import { PRODUCT_METADATA_KEY } from '../domain/barcode'
 export const personalNotesKey = 'recipe-lab.personal-recipe-notes.v1'
 export const curationKey = 'recipe-lab.recipe-curation.v1'
 export const migrationReceiptKey = 'recipe-lab.cloud-import.v1'
@@ -9,20 +11,20 @@ export const householdKeys = [
   'recipe-lab.personal.v1', 'recipe-lab.personal.v3',
   'recipe-lab.personal.v3.accepted-week', 'recipe-lab.personal.v3.accepted-week.pending',
   'recipe-lab.personal-recipes.v1', 'recipe-lab.personal-recipes.v1.import-pending',
-  'recipe-lab.weekly-operations.v1', 'recipe-lab.local-prices.v1',
+  PRODUCT_METADATA_KEY, 'recipe-lab.weekly-operations.v1', 'recipe-lab.local-prices.v1',
   'recipe-lab.household-prep-reviews.v1', 'recipe-lab.household-settings.v1',
   'recipe-lab.eating-history.v1', 'recipe-lab.generated-grocery-checks.v1',
   'recipe-lab.prep-checklist.v1', curationKey, recipePhotosKey,
 ] as const
 
-export const privateKeys = ['recipe-lab.recipe-feedback.v1', personalNotesKey, migrationReceiptKey] as const
+export const privateKeys = [WORKSPACE_MEAL_FEEDBACK_KEY, 'recipe-lab.recipe-feedback.v1', personalNotesKey, migrationReceiptKey] as const
 const writable = new Set<string>([...householdKeys, ...privateKeys])
 export type Records = Record<string, string>
 export type RecordChange = { key: string; before: string | null; after: string | null }
 export type CloudStatus = 'saved' | 'saving' | 'error' | 'conflict'
 export type CloudBackend = {
   read: () => Promise<Records>
-  commit: (changes: RecordChange[], initialImport?: boolean) => Promise<void>
+  commit: (changes: RecordChange[], initialImport?: boolean, expectedRevision?: string) => Promise<void | string>
 }
 
 export function browserStorage(): Storage {
@@ -94,8 +96,15 @@ export class CloudStorage implements Storage {
     this.report('saving')
     this.task = (async () => {
       try {
-        await this.backend.commit(changes)
+        const expectedRevision = this.base.get(WORKSPACE_REVISION_KEY)
+        const revision = expectedRevision
+          ? await this.backend.commit(changes, false, expectedRevision)
+          : await this.backend.commit(changes)
         if (this.closed) return
+        if (revision) {
+          this.base.set(WORKSPACE_REVISION_KEY, revision)
+          this.values.set(WORKSPACE_REVISION_KEY, revision)
+        }
         for (const { key, after } of changes) {
           if (after === null) this.base.delete(key)
           else this.base.set(key, after)

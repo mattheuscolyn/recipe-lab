@@ -23,3 +23,19 @@ Pantry coverage is an estimate for the currently viewed week. Scheduling meals, 
 5. Add another lot with a different date, edit it, and delete it explicitly.
 
 Later work may add purchase records, explicit consumption, multiweek allocation, external spreadsheet synchronization, or notifications. None are part of this MVP.
+
+## Scanning in the signed-in app
+
+Open **Pantry → Scan barcode**. Allow camera access or type the printed EAN/UPC. Review the product name, choose its pantry ingredient and variant, and enter the remaining quantity in a compatible unit. Best-by stays optional. Choose **Scan another after saving** to start a fresh lot after each confirmation. Each save receives its own lot ID. A repeated scan reuses the product mapping even after all its lots have been consumed.
+
+The two enrolled accounts open the same household pantry, product catalog, meal plan and grocery checklist automatically. Other approved accounts retain their own kitchens. Use Account → Refresh account data or reload to see changes from another device.
+
+ZXing reads the camera locally. External lookup defaults to off. The Pages build leaves it off. Household catalog recall and manual entry work locally in either mode. Only a build with `VITE_OPEN_FOOD_FACTS_LOOKUP=true` sends the barcode to Open Food Facts and requests the product name. Provider failures and misses allow manual naming. Product names sourced from Open Food Facts use the Database Contents License, and the source database uses ODbL. Confirm the provider usage form and terms before enabling external lookup. The per-tab limit is 15 reads per minute. The provider applies its own per-IP limit across clients. [Open Food Facts API guide](https://openfoodfacts.github.io/openfoodfacts-server/api/)
+
+See [Household workspace activation and iPhone acceptance](SHARED_PANTRY_PROPOSAL.md) for database ordering, catalog preservation checks, device testing and rollback.
+
+### External lookup review
+
+In a browser the adapter supplies a fixed app/version and public project contact URL in the `User-Agent` query parameter. The provider documents a browser parameter fallback and requests a contact email in its current onboarding guide. Before enabling lookup in production, the owner should confirm that the project URL is an acceptable contact for product reads or supply an approved public contact. The provider asks for its usage form. No submission or vendor enrollment has been made. The staging CORS check used WebKit from a different HTTPS origin, the provider's documented public test barcode and its published staging authentication. It returned HTTP 200 and a readable product name. Production behavior and provider-side attribution of individual requests have not been tested.
+
+Provider-sourced names keep their source marker and the UI links to the original product. Review ODbL attribution and share-alike obligations before distributing an export or publishing a combined database. Individual contents use the Database Contents License. Camera imagery, product images, pantry dates, names entered manually, quantities and account identity are excluded from external lookup. [API and usage requirements](https://openfoodfacts.github.io/openfoodfacts-server/api/) · [Browser identification fallback](https://openfoodfacts.github.io/documentation/docs/Product-Opener/v2/products/post-cgi-product_jqm2.pl/) · [Provider licensing guidance](https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/license-be-on-the-legal-side/)
