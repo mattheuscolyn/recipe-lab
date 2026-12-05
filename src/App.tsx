@@ -1,8 +1,10 @@
+import type { CanonicalIngredient } from './domain/catalog'
+import { saveIngredientDefinition } from './domain/ingredientManagement'
 import type { PantryProduct } from './domain/barcode'
-import { useEffect, useState, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, useRef, type ReactNode } from 'react'
 import './App.css'
 import './workspace.css'
-import { appStorage, sharedRecipeCatalogKey } from './cloud/storage'
+import { appStorage, CloudStorage, sharedRecipeCatalogKey } from './cloud/storage'
 import { PersonalRecipeForm } from './components/PersonalRecipeForm'
 import { IngredientsPage } from './components/IngredientsPage'
 import { PantryLotDialog } from './components/PantryLotDialog'
@@ -60,6 +62,13 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
   const ingredientMap = new Map(pantryIngredients.map((ingredient) => [ingredient.id, ingredient]))
   const [backupMessage, setBackupMessage] = useState<string | null>(null)
   const [pantryDialog, setPantryDialog] = useState<{ scanning?: boolean; bulk?: boolean; lot: PantryLot | null; newLotId: string; returnFocus: HTMLElement } | null>(null)
+  const closePantry = useCallback(() => setPantryDialog(null), [])
+  async function createPantryIngredient(value: CanonicalIngredient) {
+    const storage = appStorage()
+    if (storage instanceof CloudStorage) await storage.flush()
+    saveIngredientDefinition(storage, libraryIngredients, value)
+    if (storage instanceof CloudStorage) await storage.flush()
+  }
   const pantryAddButtonRef = useRef<HTMLButtonElement>(null)
   const [pantryQuery, setPantryQuery] = useState('')
   const [pantryFilter, setPantryFilter] = useState<'all' | 'soon' | 'none'>('all')
@@ -203,7 +212,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
       <WeekNavigation weekStart={weekStart} onChange={setWeekStart}/>
     </section></main> : null}
     <footer className="app-footer"><span>Recipe Lab · Private account</span></footer>
-    {pantryDialog ? <PantryLotDialog key={pantryDialog.newLotId} scanning={pantryDialog.scanning} bulk={pantryDialog.bulk} products={operations.products} ingredients={pantryIngredients} lot={pantryDialog.lot} newLotId={pantryDialog.newLotId} returnFocus={pantryDialog.returnFocus} onClose={() => setPantryDialog(null)} onSave={savePantryLot}/> : null}
+    {pantryDialog ? <PantryLotDialog key={pantryDialog.newLotId} scanning={pantryDialog.scanning} bulk={pantryDialog.bulk} products={operations.products} ingredients={pantryIngredients} lot={pantryDialog.lot} newLotId={pantryDialog.newLotId} returnFocus={pantryDialog.returnFocus} onClose={closePantry} onCreateIngredient={createPantryIngredient} onSave={savePantryLot}/> : null}
   </div>
 }
 
