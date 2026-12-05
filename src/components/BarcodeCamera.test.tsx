@@ -4,7 +4,7 @@ import { BarcodeFormat } from '@zxing/library'
 import { BarcodeCamera } from './BarcodeCamera'
 
 const { decode } = vi.hoisted(() => ({ decode: vi.fn() }))
-vi.mock('@zxing/browser', () => ({ BrowserMultiFormatOneDReader: class { decodeFromStream = decode } }))
+vi.mock('../domain/PantryBarcodeReader', () => ({ PantryBarcodeReader: class { decodeFromStream = decode } }))
 afterEach(() => vi.unstubAllGlobals())
 
 it('accepts one result and stops the camera even if the decoder returns controls later', async () => {
