@@ -75,6 +75,26 @@ begin
    exception when serialization_failure then null; end;
    if pg_temp.workspace()->>catalog_key is distinct from addition then raise exception 'Lost ingredient on conflict'; end if;
  end;
+ declare
+   product_key text := 'recipe-lab.pantry-products.v1';
+   ops_key text := 'recipe-lab.weekly-operations.v1';
+   sized text := '{"products":{"0036000291452":{"packageSize":{"amount":20,"unit":"oz_mass"}}}}';
+   stripped text := '{"products":{"0036000291452":{}}}';
+   revision uuid := (pg_temp.workspace()->>'recipe-lab.workspace-revision.read-only')::uuid;
+ begin
+   revision := public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,jsonb_build_array(
+     jsonb_build_object('key',product_key,'before','{}','after',sized)),revision);
+   -- Refreshed legacy writer has the correct revision and before value but strips packageSize.
+   begin
+     perform public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,jsonb_build_array(
+       jsonb_build_object('key',ops_key,'before','{"pantry":[]}','after','{"pantry":[1]}'),
+       jsonb_build_object('key',product_key,'before',sized,'after',stripped)),revision);
+     raise exception 'Legacy removal accepted';
+   exception when serialization_failure then null; end;
+   if pg_temp.workspace()->>product_key is distinct from sized or pg_temp.workspace()->>ops_key is distinct from '{"pantry":[]}' then raise exception 'Partial legacy write'; end if;
+   perform public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,jsonb_build_array(
+     jsonb_build_object('key',product_key,'before',sized,'after','{"products":{"0036000291452":{"packageSize":null}}}')),revision);
+ end;
  perform pg_temp.actor(3);
  if pg_temp.workspace() ? 'recipe-lab.workspace.read-only' or recipe_lab_private.operational_read(scope) is not null then raise exception 'Outsider read'; end if;
  begin

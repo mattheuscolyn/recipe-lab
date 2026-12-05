@@ -150,7 +150,7 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
     if (!ingredient || !variantId || !Number.isFinite(amount) || amount <= 0 || !units.includes(unit)) return
     if (scanning && (!code || loading || !name.trim())) return
     if (scanning && packageAmount && !validSize) return
-    onSave({ ...lot, ...(scanning ? { barcode: code } : {}), id: lot?.id ?? newLotId, canonicalIngredientId: ingredient.id, variantId, quantity: amount, unit, bestBy: bestBy || null, note: note.trim() }, scanning ? { name: name.trim(), ingredientId: ingredient.id, variantId, source, ...(validSize && packageUnit ? { packageSize: { amount: sizeAmount, unit: packageUnit } } : {}) } : undefined, scanning && continuous)
+    onSave({ ...lot, ...(scanning ? { barcode: code } : {}), id: lot?.id ?? newLotId, canonicalIngredientId: ingredient.id, variantId, quantity: amount, unit, bestBy: bestBy || null, note: note.trim() }, scanning ? { name: name.trim(), ingredientId: ingredient.id, variantId, source, ...(validSize && packageUnit ? { packageSize: { amount: sizeAmount, unit: packageUnit } } : products[code]?.packageSize ? { packageSize: null } : {}) } : undefined, scanning && continuous)
   }
 
   return <div className="detail-backdrop pantry-backdrop" role="presentation" onMouseDown={onClose}><section ref={dialogRef} className="pantry-dialog" role="dialog" aria-modal="true" aria-labelledby="pantry-dialog-title" onMouseDown={(event) => event.stopPropagation()}>

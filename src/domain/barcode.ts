@@ -13,7 +13,7 @@ export const productSchema = z.object({
   name: z.string().trim().min(1).max(200),
   ingredientId: z.string(),
   variantId: z.string(),
-  packageSize: z.object({ amount: z.number().positive().finite(), unit: unitCodeSchema }).optional(),
+  packageSize: z.object({ amount: z.number().positive().finite(), unit: unitCodeSchema }).nullish(),
   source: z.enum(['manual', 'open-food-facts']),
 })
 export const PRODUCT_METADATA_KEY = 'recipe-lab.pantry-products.v1'
