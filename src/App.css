@@ -234,3 +234,8 @@
 .generated-meal .recipe-thumbnail { width: 2rem; height: 2rem; }
 .personal-recipe-library .recipe-thumbnail { width: 4.5rem; height: 4.5rem; }
 .recipe-photo-fields { max-width: 100%; border: 1px solid #d8ddcd; border-radius: .8rem; margin: 1rem 0; }
+
+.pantry-package { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; min-width: 0; }
+.pantry-package label { display: grid; gap: .3rem; flex: 1 1 9rem; min-width: 0; }
+.pantry-package input, .pantry-package select { width: 100%; min-width: 0; }
+.pantry-dialog form[hidden] { display: none; }

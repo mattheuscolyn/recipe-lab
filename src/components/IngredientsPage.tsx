@@ -1,3 +1,5 @@
+import { IngredientEditor } from './IngredientEditor'
+import { unitLabel } from '../domain/unitLabel'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { appStorage } from '../cloud/storage'
 import { libraryIngredients } from '../data/ingredientCatalog'
@@ -9,60 +11,13 @@ import { ingredientSearchText, removeIngredientDefinition, saveIngredientDefinit
 import { activePersonalRecipes, emptyPersonalRecipeLibrary, inspectPersonalRecipeLibrary, personalIngredientCatalog } from '../domain/personalRecipesV3'
 import { formatAmount, ingredientForVariant } from '../domain/units'
 
-const unitNames: Partial<Record<LocalPrice['unit'], string>> = { oz_mass: 'oz (weight)', fl_oz: 'fl oz', item: 'each' }
-const unitLabel = (unit: LocalPrice['unit']) => unitNames[unit] ?? unit
 const money = (amount: number, precision = 2) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: precision }).format(amount)
 const yieldLabels = { measured: 'Measured', 'label-reported': 'From the label', estimated: 'Estimated yield' }
 const sourceLabels = { sample: 'Sample estimate', observed: 'Observed price', imported: 'Imported price' }
 const pageSize = 24
 type Variant = CanonicalIngredient['variants'][number]
 type Editor = { type: 'ingredient'; ingredient?: CanonicalIngredient } | { type: 'price'; ingredient: CanonicalIngredient; variant: Variant; price?: PriceOption }
-const newVariant = () => ({ id: `variant-private-${crypto.randomUUID()}`, label: 'Standard', form: 'standard' })
 const messageFor = (error: unknown) => error instanceof Error ? error.message : 'This change could not be saved.'
-
-function IngredientEditor({ ingredient, onSave, onRemove, onCancel }: {
-  ingredient?: CanonicalIngredient
-  onSave: (value: CanonicalIngredient) => void
-  onRemove?: () => void
-  onCancel: () => void
-}) {
-  const [variants, setVariants] = useState(() => ingredient?.variants ?? [newVariant()])
-  const [confirmRemove, setConfirmRemove] = useState(false)
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    onSave({
-      id: ingredient?.id ?? `ingredient-private-${crypto.randomUUID()}`,
-      displayName: String(data.get('name')),
-      aliases: String(data.get('aliases')).split(',').map((alias) => alias.trim()).filter(Boolean),
-      baseUnit: unitCodeSchema.parse(data.get('baseUnit')),
-      variants,
-    })
-  }
-  return <form className="ingredient-editor-grid" onSubmit={submit}>
-    {ingredient && libraryIngredients.some(({ id }) => id === ingredient.id) && <p className="field-hint ingredient-editor-wide">Changes to this catalog entry apply only to your kitchen.</p>}
-    <label>Ingredient name<input name="name" defaultValue={ingredient?.displayName} required maxLength={100}/></label>
-    <label>Aliases (comma separated)<input name="aliases" defaultValue={ingredient?.aliases.join(', ')} maxLength={700}/></label>
-    <label>Recipe unit<select name="baseUnit" defaultValue={ingredient?.baseUnit ?? 'item'}>{unitCodeSchema.options.map((unit) => <option key={unit} value={unit}>{unitLabel(unit)}</option>)}</select></label>
-    <fieldset className="ingredient-editor-wide">
-      <legend>Forms and variants</legend>
-      {variants.map((variant, index) => <div className="ingredient-variant-fields" key={variant.id}>
-        <label>Variant {index + 1} name<input value={variant.label} required maxLength={100} onChange={(event) => setVariants(variants.map((row) => row.id === variant.id ? { ...row, label: event.target.value } : row))}/></label>
-        <label>Form<input aria-label={`Variant ${index + 1} form`} value={variant.form} required maxLength={80} onChange={(event) => setVariants(variants.map((row) => row.id === variant.id ? { ...row, form: event.target.value } : row))}/></label>
-        <button type="button" disabled={variants.length === 1} onClick={() => setVariants(variants.filter(({ id }) => id !== variant.id))} aria-label={`Remove variant ${index + 1}`}>Remove</button>
-      </div>)}
-      <button type="button" onClick={() => setVariants([...variants, newVariant()])}>Add variant</button>
-    </fieldset>
-    <div className="ingredient-editor-wide ingredient-actions">
-      <button type="submit" className="primary">Save ingredient</button>
-      <button type="button" onClick={onCancel}>Cancel</button>
-      {onRemove && (confirmRemove ? <>
-        <button type="button" className="danger" onClick={onRemove}>Confirm removal</button>
-        <button type="button" onClick={() => setConfirmRemove(false)}>Keep ingredient</button>
-      </> : <button type="button" className="danger" onClick={() => setConfirmRemove(true)}>Remove ingredient</button>)}
-    </div>
-  </form>
-}
 
 function PriceEditor({ ingredient, variant, price, onSave, onCancel }: {
   ingredient: CanonicalIngredient

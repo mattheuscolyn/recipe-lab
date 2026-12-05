@@ -57,6 +57,24 @@ begin
   raise exception 'Stale cross-document write';
  exception when serialization_failure then null; end;
  perform public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,'[{"key":"recipe-lab.pantry-products.v1","after":"{}"}]',next_version);
+ -- A catalog-only save is independent of whether any recipe uses the ingredient.
+ declare
+   catalog_key text := 'recipe-lab.personal-recipes.v1';
+   original text := shared->>catalog_key;
+   addition text := jsonb_set(original::jsonb, '{customIngredients}',
+     (original::jsonb->'customIngredients') || '[{"id":"ingredient-test-blend","baseUnit":"oz_mass","variants":[{"id":"variant-test-blend"}]}]')::text;
+ begin
+   perform public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,
+     jsonb_build_array(jsonb_build_object('key',catalog_key,'before',original,'after',addition)),next_version);
+   perform pg_temp.actor(1);
+   if pg_temp.workspace()->>catalog_key is distinct from addition then raise exception 'Ingredient missing for peer'; end if;
+   begin
+     perform public.recipe_lab_workspace_commit(auth.uid(),pg_temp.kitchen(),scope,
+       jsonb_build_array(jsonb_build_object('key',catalog_key,'before',original,'after',original || ' ')),next_version);
+     raise exception 'Stale ingredient catalog overwrite';
+   exception when serialization_failure then null; end;
+   if pg_temp.workspace()->>catalog_key is distinct from addition then raise exception 'Lost ingredient on conflict'; end if;
+ end;
  perform pg_temp.actor(3);
  if pg_temp.workspace() ? 'recipe-lab.workspace.read-only' or recipe_lab_private.operational_read(scope) is not null then raise exception 'Outsider read'; end if;
  begin
