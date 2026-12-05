@@ -21,8 +21,22 @@ async function boundedText(body: ReadableStream<Uint8Array> | null, max: number)
   } finally { await reader.cancel() }
 }
 
+const labelUnits = new Map([
+  ['g', 'g'], ['kg', 'kg'], ['oz', 'oz_mass'], ['lb', 'lb'],
+  ['ml', 'ml'], ['l', 'l'], ['fl oz', 'fl_oz'],
+])
+
+function packageFromLabel(label: unknown) {
+  if (typeof label !== 'string') return
+  const parts = /^(\d+(?:\.\d+)?)\s*(g|kg|oz|lb|ml|l|fl oz)$/i.exec(label.trim())
+  if (!parts) return
+  const amount = Number(parts[1])
+  const unit = labelUnits.get(parts[2].toLowerCase())
+  if (unit && Number.isFinite(amount) && amount > 0) return { amount, unit }
+}
+
 export async function lookup(request: Request, env: {enabled: boolean; url: string; key: string; contact: string}, send = fetch) {
-  const reply = (status: number, name?: string) => new Response(name ? JSON.stringify({name}) : null,
+  const reply = (status: number, suggestion?: {name: string; packageSize?: ReturnType<typeof packageFromLabel>}) => new Response(suggestion ? JSON.stringify(suggestion) : null,
     {status, headers: {...cors, 'Content-Type':'application/json'}})
   if (request.headers.get('origin') !== allowedOrigin) return reply(403)
   if (request.method === 'OPTIONS') return reply(204)
@@ -46,11 +60,17 @@ export async function lookup(request: Request, env: {enabled: boolean; url: stri
     const reserved = JSON.parse(await boundedText(slot.body,32))
     if (reserved !== true) return reply(reserved===false ? 429 : 503)
     const endpoint = new URL('https://world.openfoodfacts.org/api/v3.6/product/'+code+'.json')
-    endpoint.searchParams.set('fields','product_name')
+    endpoint.searchParams.set('fields','product_name,brands,quantity')
     const product = await send(endpoint,{headers:{'User-Agent':'RecipeLab/0.3 ('+env.contact+')'},credentials:'omit',
       referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(6000)})
     if (!product.ok) return reply(product.status===404 || product.status===429 ? product.status : 503)
-    const name = JSON.parse(await boundedText(product.body,16384))?.product?.product_name
-    return typeof name==='string' && name.trim() ? reply(200,name.trim().slice(0,200)) : reply(404)
+    const item = JSON.parse(await boundedText(product.body,16384))?.product
+    const name = typeof item?.product_name === 'string' && item.product_name.trim()
+    if (!name) return reply(404)
+    const brand = typeof item.brands === 'string' && item.brands.trim()
+    const distinctBrand = brand && brand.length <= 80 && !/[,;|]/.test(brand) &&
+      !name.toLowerCase().includes(brand.toLowerCase())
+    return reply(200, {name: (distinctBrand ? brand + ' ' + name : name).slice(0,200),
+      packageSize: packageFromLabel(item.quantity)})
   } catch { return reply(503) }
 }
