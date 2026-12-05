@@ -21,3 +21,5 @@ for migration in supabase/migrations/*_shared_recipe_catalog.sql; do run_sql "$m
 run_sql supabase/tests/shared_recipe_catalog.sql
 for migration in supabase/migrations/*_pantry_product_metadata.sql; do run_sql "$migration"; done
 run_sql supabase/tests/pantry_product_metadata.sql
+for migration in supabase/migrations/*_shared_household_workspace.sql; do run_sql "$migration"; done
+run_sql supabase/tests/shared_household_workspace.sql

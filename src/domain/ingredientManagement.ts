@@ -1,3 +1,4 @@
+import { PRODUCT_METADATA_KEY } from './barcode'
 import { householdKeys } from '../cloud/storage'
 import { canonicalIngredientSchema, type CanonicalIngredient } from './catalog'
 import { inspectPersonalRecipeLibrary, personalIngredientCatalog, persistPersonalRecipeLibrary } from './personalRecipesV3'
@@ -8,6 +9,7 @@ export function ingredientSearchText(value: string) {
   return value.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase().replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim()
 }
 
+const legacyReferenceKey = 'recipe-lab.legacy-ingredient-refs.read-only'
 const referenceSources: Record<string, string> = {
   'recipe-lab.personal-recipes.v1': 'My Recipes and recipe history',
   'recipe-lab.personal.v1': 'Pantry or meal history',
@@ -15,6 +17,8 @@ const referenceSources: Record<string, string> = {
   'recipe-lab.personal.v3.accepted-week': 'Saved weeks',
   'recipe-lab.personal.v3.accepted-week.pending': 'Pending week changes',
   'recipe-lab.weekly-operations.v1': 'Pantry, shopping, or cooking history',
+  [legacyReferenceKey]: 'Previous pantry or planning records',
+  [PRODUCT_METADATA_KEY]: 'Pantry product mappings',
   'recipe-lab.local-prices.v1': 'Ingredient prices',
 }
 
@@ -28,7 +32,7 @@ function findReference(value: unknown, ingredientId: string, variants?: Set<stri
 }
 
 function referenceLabels(storage: Storage, ingredientId: string, variants?: Set<string>) {
-  return [...new Set(householdKeys.flatMap((key) => {
+  return [...new Set([...householdKeys, legacyReferenceKey].flatMap((key) => {
     const label = referenceSources[key]
     if (!label) return []
     const raw = storage.getItem(key)

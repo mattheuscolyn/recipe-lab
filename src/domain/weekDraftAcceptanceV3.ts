@@ -1,3 +1,4 @@
+import { WORKSPACE_SCOPE_KEY } from './workspaceKeys'
 import { cookingProgressChanges, loadWeeklyOperations } from './weeklyOperations'
 import { z } from 'zod'
 import { planningRequestSchema, type PlanningRequest } from './generatorV3'
@@ -220,6 +221,24 @@ export function persistAcceptedWeekPlanTransaction(storage: AcceptanceStorage | 
   if (!storage) return { persisted: false, envelope: null, error: 'Browser storage is unavailable.' }
   const parsed = acceptedWeekPlanSchema.safeParse(candidate)
   if (!parsed.success) return { persisted: false, envelope: null, error: 'The accepted-plan candidate is invalid.' }
+  // Use personal ranking signals for generation, then discard them from the saved household plan.
+  if (storage.getItem(WORKSPACE_SCOPE_KEY)) {
+    // Keep the revisions and handling evidence required to execute this plan.
+    // Other candidates can be selected from the authorized recipe catalog when editing.
+    const usedRevisions = new Set([
+      ...parsed.data.draft.meals.map(meal => meal.recipeRevisionId),
+      ...parsed.data.draft.batches.map(batch => batch.recipeRevisionId),
+      ...parsed.data.request.lockedChoices.map(choice => choice.recipeRevisionId),
+      ...parsed.data.request.preparedLots.map(lot => lot.recipeRevisionId),
+    ])
+    parsed.data.request.recipeSnapshot = parsed.data.request.recipeSnapshot.filter(recipe => usedRevisions.has(recipe.identity.revisionId))
+    parsed.data.request.serviceAssessments = parsed.data.request.serviceAssessments.filter(review => usedRevisions.has(review.recipeRevisionId))
+    parsed.data.request.recentMeals = []
+    parsed.data.request.preferences = { preferredRecipeIds: [], householdRecipePreferences: [] }
+    parsed.data.request.prices = undefined
+    parsed.data.personalData.preferences = {}
+    parsed.data.personalData.migrationRecovery = null
+  }
   const loaded = loadAcceptedWeekPlan(storage)
   if (loaded.error || loaded.recovery) return { persisted: false, envelope: null, error: loaded.error ?? 'Resolve the interrupted write before saving.' }
   const currentFingerprint = loaded.envelope?.fingerprint ?? null

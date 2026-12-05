@@ -69,3 +69,7 @@ New revisions with this basis use planning portions as their batch output and le
 ### Barcode inventory
 
 The current kitchen stores product names, sources and ingredient/variant mappings under `recipe-lab.pantry-products.v1`, alongside a dictionary from stable lot IDs to barcode strings. UPC-A and the equivalent zero-prefixed EAN-13 share a key. Weekly operations v1 keeps its existing stock representation. Both record changes use the same atomic account commit. Legacy stock needs no conversion. Older clients can edit quantities or consume lots without rewriting the product dictionary. New clients ignore links to absent lots and prune them on the next stock write. A catalog entry survives consumption of its last lot. Account backups produced by a scanner-aware client include both records.
+
+### Shared household operations
+
+A private singleton roster identifies a new workspace. The private operational records use the workspace, record key and audience as their primary key. Shared inventory, plan envelopes, pantry product metadata and grocery checks use the workspace as audience. Active meal feedback uses the acting user as audience. The new workspace RPC overlays only its explicit operational keys on the caller's authorized personal view. Product/lot edits use the same transaction as stock. The shared revision also protects operations with dependencies across documents, including planning and cooking. Existing personal documents and catalog partitions require no backfill.

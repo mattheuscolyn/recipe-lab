@@ -1,3 +1,4 @@
+import { WORKSPACE_SCOPE_KEY, WORKSPACE_MEAL_FEEDBACK_KEY } from './workspaceKeys'
 import { describe, expect, it } from 'vitest'
 import { libraryIngredients, libraryRecipes } from '../data/recipeLibrary'
 import { buildPersonalRecipeRevision, importedRecipeToPersonalInput } from './personalRecipesV3'
@@ -37,8 +38,9 @@ const requestFor = (weekStart: string, additional: Partial<Parameters<typeof bui
 const storage = window.localStorage
 
 describe('weekly household execution', () => {
-  it('shops, prepares Sunday lunches, eats and rates a meal, then generates and saves the following week without buying pantry stock again', () => {
+  it.each([false, true])('shops, cooks, rates a meal and plans the next week (shared workspace %s)', (shared) => {
     storage.clear()
+    if (shared) storage.setItem(WORKSPACE_SCOPE_KEY, 'fixture-workspace')
     const request = requestFor(weekOne)
     const draft = generateWeekDraft({ request, ingredients: libraryIngredients, options })
     expect(draft.status).toBe('complete')
@@ -94,6 +96,13 @@ describe('weekly household execution', () => {
       expect(remainingPrepared(discardPrepared(frozenEaten, batchId, 'frozen'), batchId, 'frozen')).toBe(0)
     }
     const rated = updateWeeklyOperations(storage, (current) => recordMealFeedback(current, lunch.mealRequirementId, { ...emptyMealFeedback, personA: 'loved', personB: 'disliked', makeAgain: true }))
+    if (shared) {
+      const rawStock = JSON.parse(storage.getItem(WEEKLY_OPERATIONS_KEY)!)
+      expect(rawStock.eaten[lunch.mealRequirementId].feedback).toEqual(emptyMealFeedback)
+      expect(JSON.parse(storage.getItem(WORKSPACE_MEAL_FEEDBACK_KEY)!)[lunch.mealRequirementId].personA).toBe('loved')
+      expect(saved.envelope?.current.personalData.migrationRecovery).toBeNull()
+      expect(saved.envelope?.current.request.preferences.householdRecipePreferences).toEqual([])
+    }
     expect(loadEatingHistory()).toEqual([expect.objectContaining({ recipeId: lunch.recipeId, servedAt })])
     const feedback = loadRecordedMealPreferences()
     expect(feedback.byRecipe[lunch.recipeId!]).toEqual({ personA: 5, personB: 1 })
@@ -106,7 +115,7 @@ describe('weekly household execution', () => {
     const reused = next.groceryDemand.lines.find(({ variantId }) => variantId === line.variantId)
     expect(reused?.pantry.applied).toBeGreaterThan(0)
     expect(reused?.pantry.knownToBuy).toBe(0)
-    const accepted = reviewWeekDraftAcceptance({ mode: 'real', request: weekTwoRequest, draft: next, current: plan.personalData, acceptedAt: now }).candidate!
+    const accepted = reviewWeekDraftAcceptance({ mode: 'real', request: weekTwoRequest, draft: next, current: saved.envelope!.current.personalData, acceptedAt: now }).candidate!
     expect(commitAcceptedWeekPlan(storage, accepted, { expectedFingerprint: saved.envelope!.fingerprint, activationEnabled: true }).persisted).toBe(true)
     expect(savedWeekFor(loadAcceptedWeekPlan(storage).envelope, weekOne)?.current.draft.meals).toEqual(draft.meals)
 

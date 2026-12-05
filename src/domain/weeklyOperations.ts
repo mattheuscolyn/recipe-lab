@@ -1,3 +1,4 @@
+import { WORKSPACE_MEAL_FEEDBACK_KEY, WORKSPACE_SCOPE_KEY } from './workspaceKeys'
 import { PRODUCT_METADATA_KEY, productMetadataSchema, productSchema } from './barcode'
 import { z } from 'zod'
 import { unitCodeSchema, type CanonicalIngredient } from './catalog'
@@ -79,6 +80,11 @@ export const emptyWeeklyOperations = (): WeeklyOperations => ({ version: 1, pant
 export function loadWeeklyOperations(storage: Pick<Storage, 'getItem'> | null): WeeklyOperations {
   const raw = storage?.getItem(WEEKLY_OPERATIONS_KEY)
   const operations = raw ? weeklyOperationsSchema.parse(JSON.parse(raw)) : emptyWeeklyOperations()
+  const privateFeedback = storage?.getItem(WORKSPACE_MEAL_FEEDBACK_KEY)
+  if (privateFeedback && storage?.getItem(WORKSPACE_SCOPE_KEY)) {
+    const reviews = z.record(z.string(), mealFeedbackSchema).parse(JSON.parse(privateFeedback))
+    for (const [id, meal] of Object.entries(operations.eaten)) meal.feedback = reviews[id] ?? emptyMealFeedback
+  }
   const metadata = storage?.getItem(PRODUCT_METADATA_KEY)
   if (!metadata) return operations
   const { products, lotBarcodes } = productMetadataSchema.parse(JSON.parse(metadata))
@@ -97,19 +103,37 @@ export function updateWeeklyOperations(storage: Storage, update: (current: Weekl
     if (barcode) lotBarcodes[lot.id] = barcode
     return stock
   }) ?? null
-  const rawStock = JSON.stringify({ ...operations, pantry })
-  if (products || Object.keys(lotBarcodes).length) {
-    const rawMetadata = JSON.stringify(productMetadataSchema.parse({ version: 1, products: products ?? {}, lotBarcodes }))
-    // Account storage batches synchronous changes in one compare-and-swap RPC.
-    const before = storage.getItem(PRODUCT_METADATA_KEY)
-    storage.setItem(PRODUCT_METADATA_KEY, rawMetadata)
-    try { storage.setItem(WEEKLY_OPERATIONS_KEY, rawStock) }
-    catch (error) {
-      if (before === null) storage.removeItem(PRODUCT_METADATA_KEY)
-      else storage.setItem(PRODUCT_METADATA_KEY, before)
-      throw error
+  const writes = new Map<string, string>()
+  let eaten = operations.eaten
+  if (storage.getItem(WORKSPACE_SCOPE_KEY)) {
+    const reviews: Record<string, MealFeedback> = {}
+    eaten = {}
+    for (const [id, meal] of Object.entries(operations.eaten)) {
+      const review = meal.feedback
+      if (review.personA || review.personB || review.makeAgain || review.notForLunch) reviews[id] = review
+      eaten[id] = { ...meal, feedback: emptyMealFeedback }
     }
-  } else storage.setItem(WEEKLY_OPERATIONS_KEY, rawStock)
+    if (Object.keys(reviews).length || storage.getItem(WORKSPACE_MEAL_FEEDBACK_KEY))
+      writes.set(WORKSPACE_MEAL_FEEDBACK_KEY, JSON.stringify(reviews))
+  }
+  if (products || Object.keys(lotBarcodes).length) {
+    writes.set(PRODUCT_METADATA_KEY, JSON.stringify(productMetadataSchema.parse({ version: 1, products: products ?? {}, lotBarcodes })))
+  }
+  writes.set(WEEKLY_OPERATIONS_KEY, JSON.stringify({ ...operations, pantry, eaten }))
+  // CloudStorage flushes this synchronous batch in one transaction.
+  const originals = new Map<string, string | null>()
+  try {
+    for (const [key, value] of writes) {
+      originals.set(key, storage.getItem(key))
+      storage.setItem(key, value)
+    }
+  } catch (error) {
+    for (const [key, before] of originals) {
+      if (before === null) storage.removeItem(key)
+      else storage.setItem(key, before)
+    }
+    throw error
+  }
   return next
 }
 

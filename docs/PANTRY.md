@@ -28,11 +28,11 @@ Later work may add purchase records, explicit consumption, multiweek allocation,
 
 Open **Pantry → Scan barcode**. Allow camera access or type the printed EAN/UPC. Review the product name, choose its pantry ingredient and variant, and enter the remaining quantity in a compatible unit. Best-by stays optional. Choose **Scan another after saving** to start a fresh lot after each confirmation. Each save receives its own lot ID. A repeated scan reuses the product mapping even after all its lots have been consumed.
 
-The signed-in app loads the account owner's personal kitchen. Its weekly operations record contains pantry, purchases and cooking history. The shared recipe library has separate authorization. Product mappings use the current pantry's scope. Cross-account pantry sharing requires a separately reviewed ownership and membership design.
+The two enrolled accounts open the same household pantry, product catalog, meal plan and grocery checklist automatically. Other approved accounts retain their own kitchens. Use Account → Refresh account data or reload to see changes from another device.
 
 ZXing reads the camera locally. On a catalog miss the app sends the barcode to Open Food Facts and requests the product name. Provider failures and misses allow manual naming. Product names sourced from Open Food Facts use the Database Contents License, and the source database uses ODbL. Confirm the provider usage form and terms before release. The per-tab limit is 15 reads per minute. The provider applies its own per-IP limit across clients. [Open Food Facts API guide](https://openfoodfacts.github.io/openfoodfacts-server/api/)
 
-Before release, after approval, apply the additive pantry product metadata migration before merging the app to main (which deploys Pages). Export the kitchen backup using a scanner-aware client. Run the quality and RLS suites and check an HTTPS iPhone scan of two differently dated packages, sync, reload and rescan. For rollback, revert the app through review and retain the additive partition and permissions. Older clients can continue editing stock. Their exports omit scanner metadata. See [the shared pantry proposal](SHARED_PANTRY_PROPOSAL.md) for the separate decision on cross-account stock.
+See [Household workspace activation and iPhone acceptance](SHARED_PANTRY_PROPOSAL.md) for database ordering, catalog preservation checks, device testing and rollback.
 
 ### External lookup review
 
