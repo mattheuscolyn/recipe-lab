@@ -8,7 +8,7 @@ it('sends the barcode and field selector upstream only after a successful reserv
   const send = vi.fn().mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json({product:{product_name:'Fixture'}}))
   expect(await (await lookup(request(),env,send)).json()).toEqual({name:'Fixture'})
   const [url,options] = send.mock.calls[1]
-  expect(url.href).toBe('https://world.openfoodfacts.org/api/v3.6/product/3274080005003.json?fields=product_name')
+  expect(url.href).toBe('https://world.openfoodfacts.org/api/v3.6/product/3274080005003.json?fields=product_name%2Cbrands%2Cquantity')
   expect(options.headers).toEqual({'User-Agent':'RecipeLab/0.3 (https://example.test/project)'})
   expect(options.credentials).toBe('omit');expect(options.redirect).toBe('error')
 })
@@ -27,4 +27,17 @@ it('bounds provider responses and propagates a rate-limit response',async()=>{
     const send=vi.fn().mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(upstream)
     expect((await lookup(request(),env,send)).status).toBe(status)
   }
+})
+
+it.each([
+  ['0041192103810', 'Raisin Bran', "Kellogg's", '20.9 oz', "Kellogg's Raisin Bran", {amount:20.9,unit:'oz_mass'}],
+  ['0021130008155', 'Tomato Ketchup', 'Signature Kitchens', '17 g', 'Signature Kitchens Tomato Ketchup', {amount:17,unit:'g'}],
+  ['3274080005003', 'Example Juice', 'Example', '12 fl oz', 'Example Juice', {amount:12,unit:'fl_oz'}],
+  ['3274080005003', 'Juice', 'First, Second', '2 x 12 oz', 'Juice', undefined],
+  ['3274080005003', 'Juice', '', '12 oz (355 ml)', 'Juice', undefined],
+  ['3274080005003', 'Juice', '', null, 'Juice', undefined],
+])('returns editable label information for %s, %s, %s, %s', async (code, product_name, brands, quantity, name, packageSize) => {
+  const send = vi.fn().mockResolvedValueOnce(Response.json(true))
+    .mockResolvedValueOnce(Response.json({product:{product_name, brands, quantity, serving_size:'1 cup'}}))
+  expect(await (await lookup(request(String(code)),env,send)).json()).toEqual({name,...(packageSize ? {packageSize} : {})})
 })
