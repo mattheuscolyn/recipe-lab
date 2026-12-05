@@ -23,4 +23,5 @@ for migration in supabase/migrations/*_pantry_product_metadata.sql; do run_sql "
 run_sql supabase/tests/pantry_product_metadata.sql
 for migration in supabase/migrations/*_shared_household_workspace.sql; do run_sql "$migration"; done
 run_sql supabase/migrations/20261205235959_guard_pantry_package_size.sql
+run_sql supabase/migrations/20261206000000_household_lookup_budget.sql
 run_sql supabase/tests/shared_household_workspace.sql
