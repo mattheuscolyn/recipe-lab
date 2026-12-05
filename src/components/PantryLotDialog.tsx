@@ -108,7 +108,6 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
         setVariantId(cached.variantId)
         const variant = ingredientForVariant(match, cached.variantId)
         if (size && compatiblePantryUnits(variant).includes(size.unit)) {
-          setQuantity(String(size.amount))
           setUnit(size.unit)
         } else setUnit(variant.baseUnit)
       }
