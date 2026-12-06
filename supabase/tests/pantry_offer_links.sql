@@ -29,6 +29,7 @@ insert into public.household_settings(scope_id,record_key,payload)
 select id,'recipe-lab.local-prices.v1', jsonb_build_array(pg_temp.offer(),
  pg_temp.offer() || '{"id":"price-b","retailer":"B","dollars":4}',
  pg_temp.offer() || '{"id":"dupe"}',pg_temp.offer() || '{"id":"dupe"}',
+ pg_temp.offer() || '{"id":"rounded","amount":20.89}',pg_temp.offer() || '{"id":"rounded-metric","amount":593,"unit":"g"}',
  pg_temp.offer() || '{"id":"wrong-size","amount":32,"usableYield":{"amount":20.9,"unit":"oz_mass"}}',
  pg_temp.offer() || '{"id":"wrong-unit","unit":"fl_oz"}',pg_temp.offer() || '{"id":"wrong-variant","variantId":"wet"}',
  pg_temp.offer() || '{"id":"sample-a","source":"sample"}',pg_temp.offer() || '{"id":"archived","available":false}',

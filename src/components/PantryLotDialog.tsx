@@ -13,12 +13,13 @@ import type { PantryLot } from '../domain/personalData'
 const emptyProducts: Record<string, PantryProduct> = {}
 const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClose, onSave, onCreateIngredient, scanning = false, bulk = false, products = emptyProducts }: { ingredients: CanonicalIngredient[]; lot: PantryLot | null; newLotId: string; returnFocus: HTMLElement | null; onClose: () => void; scanning?: boolean; bulk?: boolean; products?: Record<string, PantryProduct>; onCreateIngredient: (value: CanonicalIngredient) => Promise<void>; onSave: (lot: PantryLot, product?: PantryProduct, continuous?: boolean) => void }) {
+export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClose, onSave, onCreateIngredient, onSaveCatalogSize, scanning = false, bulk = false, products = emptyProducts }: { ingredients: CanonicalIngredient[]; lot: PantryLot | null; newLotId: string; returnFocus: HTMLElement | null; onClose: () => void; scanning?: boolean; bulk?: boolean; products?: Record<string, PantryProduct>; onSaveCatalogSize?: (barcode:string, expected:PantryProduct, size:NonNullable<PantryProduct['packageSize']>) => Promise<void>; onCreateIngredient: (value: CanonicalIngredient) => Promise<void>; onSave: (lot: PantryLot, product?: PantryProduct, continuous?: boolean) => void }) {
   const [code, setCode] = useState('')
   const [typed, setTyped] = useState('')
   const [continuous, setContinuous] = useState(bulk)
   const [packageAmount, setPackageAmount] = useState('')
   const [packageUnit, setPackageUnit] = useState<UnitCode | ''>('')
+  const [savingSize,setSavingSize] = useState(false)
   const [creating, setCreating] = useState(false)
   const [savingIngredient, setSavingIngredient] = useState(false)
   const [ingredientError, setIngredientError] = useState('')
@@ -182,6 +183,17 @@ export function PantryLotDialog({ ingredients, lot, newLotId, returnFocus, onClo
         <fieldset className="pantry-package"><legend>Full package (optional)</legend>
           <label>Labeled package amount<input type="number" min="0" step="any" inputMode="decimal" value={packageAmount} onChange={event => { edits.current.size = true; setPackageAmount(event.target.value) }}/></label>
           <label>Package unit<select required={Boolean(packageAmount)} value={packageUnit} onChange={event => { edits.current.size = true; setPackageUnit(event.target.value as UnitCode | '') }}><option value="">Choose unit</option>{unitCodeSchema.options.map(value => <option key={value} value={value}>{unitLabel(value)}</option>)}</select></label>
+          {onSaveCatalogSize && products[code] && products[code].ingredientId === ingredient?.id &&
+            products[code].variantId === variantId && name === products[code].name && validSize && packageUnit &&
+            (products[code].packageSize?.amount !== sizeAmount || products[code].packageSize?.unit !== packageUnit) &&
+            <button type="button" disabled={savingSize} onClick={async () => {
+              setSavingSize(true)
+              try {
+                await onSaveCatalogSize(code,products[code],{amount:sizeAmount,unit:packageUnit})
+                setNotice('Labeled size updated. You can close without adding stock. Review saved prices below.')
+              } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not update labeled size.') }
+              finally { setSavingSize(false) }
+            }}>Save labeled size only</button>}
         </fieldset>
         {source === 'open-food-facts' && <p>Product data from <a href={'https://world.openfoodfacts.org/product/' + code}>Open Food Facts</a> (ODbL).</p>}
         <label><input type="checkbox" checked={continuous} onChange={event => setContinuous(event.target.checked)}/> Scan another after saving</label></>}
