@@ -5,6 +5,7 @@ create table recipe_lab_private.pantry_offer_links (
   offer_id text not null,
   gtin text not null,
   identity_snapshot jsonb not null,
+  revision uuid not null default gen_random_uuid(),
   primary key (account_id, workspace_id, offer_id)
 );
 alter table recipe_lab_private.pantry_offer_links enable row level security;
@@ -15,6 +16,7 @@ create function recipe_lab_private.pantry_offers(
 ) returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid := auth.uid(); scope uuid := recipe_lab_private.operational_scope();
   canonical text; product jsonb; book jsonb; entry record; identity_data jsonb;
+  prior_revision uuid;
   result jsonb := '[]'; linked boolean; handled boolean := false;
 begin
   if actor is null or scope is null then raise insufficient_privilege; end if;
@@ -22,7 +24,7 @@ begin
   canonical := lpad(barcode,14,'0');
   if (select sum(substr(canonical,i,1)::int * case when i%2=1 then 3 else 1 end)
       from generate_series(1,14) i) % 10 <> 0 then raise invalid_parameter_value; end if;
-  if action is null or action not in ('list','link','unlink') then raise invalid_parameter_value; end if;
+  if action is null or action not in ('list','link','unlink','replace') then raise invalid_parameter_value; end if;
 
   -- Preserve existing catalog keys. Equivalent duplicate entries are ambiguous.
   select case when count(*)=1 then (jsonb_agg(p.value))->0 end into product
@@ -56,12 +58,18 @@ begin
   loop
     identity_data := expected_product || jsonb_build_object('product',entry.row_data->'product','retailer',entry.row_data->'retailer');
     if selected_id=entry.row_data->>'id' and action<>'list' then
-      if expected_offer is distinct from identity_data then raise serialization_failure; end if;
+      if (expected_offer - 'previousRevision') is distinct from identity_data then raise serialization_failure; end if;
       if action='link' then
-        insert into recipe_lab_private.pantry_offer_links values(actor,scope,selected_id,canonical,identity_data)
-        on conflict(account_id,workspace_id,offer_id) do update set identity_snapshot=excluded.identity_snapshot
-          where pantry_offer_links.gtin=excluded.gtin;
-        if not found then raise exception 'Offer already linked to another barcode'; end if;
+        insert into recipe_lab_private.pantry_offer_links(account_id,workspace_id,offer_id,gtin,identity_snapshot)
+        values(actor,scope,selected_id,canonical,identity_data) on conflict do nothing;
+        if not found and not exists(select 1 from recipe_lab_private.pantry_offer_links
+          where account_id=actor and workspace_id=scope and offer_id=selected_id
+            and gtin=canonical and identity_snapshot=identity_data) then raise serialization_failure; end if;
+      elsif action='replace' then
+        update recipe_lab_private.pantry_offer_links set gtin=canonical,identity_snapshot=identity_data,revision=gen_random_uuid()
+        where account_id=actor and workspace_id=scope and offer_id=selected_id
+          and revision::text=expected_offer->>'previousRevision' and (gtin<>canonical or identity_snapshot<>identity_data);
+        if not found then raise serialization_failure; end if;
       else
         delete from recipe_lab_private.pantry_offer_links where account_id=actor and workspace_id=scope
           and offer_id=selected_id and gtin=canonical and identity_snapshot=identity_data;
@@ -70,8 +78,10 @@ begin
     end if;
     select exists(select 1 from recipe_lab_private.pantry_offer_links where account_id=actor and workspace_id=scope
       and offer_id=entry.row_data->>'id' and gtin=canonical and identity_snapshot=identity_data) into linked;
+    select revision into prior_revision from recipe_lab_private.pantry_offer_links
+      where account_id=actor and workspace_id=scope and offer_id=entry.row_data->>'id' and not linked;
     result := result || jsonb_build_array(jsonb_build_object('id',entry.row_data->>'id','identity',identity_data,
-      'dollars',entry.row_data->'dollars','linked',linked));
+      'dollars',entry.row_data->'dollars','linked',linked,'previousRevision',prior_revision));
   end loop;
   if action<>'list' and not handled then raise serialization_failure; end if;
   return result;

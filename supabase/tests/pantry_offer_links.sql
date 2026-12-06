@@ -60,6 +60,40 @@ do $$ begin
  if not public.recipe_lab_pantry_offers('0041192103810',pg_temp.pack()) @> '[{"id":"price-b","linked":true,"dollars":5}]' then raise exception 'reorder or price refresh'; end if;
 end $$;
 reset role;
+-- A second confirmed package is eligible for the same saved offer.
+update recipe_lab_private.operational_records set payload=jsonb_set(payload::jsonb,'{products,0021130008155}',
+  payload::jsonb#>'{products,0041192103810}')::text where record_key='recipe-lab.pantry-products.v1';
+insert into public.household_settings(scope_id,record_key,payload)
+select h.id,r.record_key,r.payload from public.households h cross join public.household_settings r
+where h.owner_id='00000000-0000-4000-8000-000000000002' and h.is_personal and r.record_key='recipe-lab.local-prices.v1';
+set local role authenticated;
+do $$ declare candidate jsonb; prior jsonb; response jsonb; begin
+  candidate:=public.recipe_lab_pantry_offers('0021130008155',pg_temp.pack())->1;
+  if candidate->>'previousRevision' is null or candidate->>'linked'<>'false' then raise exception 'Missing explicit replacement'; end if;
+  prior:=candidate->'identity' || jsonb_build_object('previousRevision',candidate->'previousRevision');
+  begin perform public.recipe_lab_pantry_offers('0021130008155',pg_temp.pack(),'link','price-b',candidate->'identity');
+    raise exception 'silent rebind'; exception when serialization_failure then null; end;
+  perform pg_temp.actor(2);
+  begin perform public.recipe_lab_pantry_offers('0021130008155',pg_temp.pack(),'replace','price-b',prior);
+    raise exception 'foreign account'; exception when serialization_failure then null; end;
+  perform pg_temp.actor(1);
+  response:=public.recipe_lab_pantry_offers('0021130008155',pg_temp.pack(),'replace','price-b',prior);
+  if not response @> '[{"id":"price-b","linked":true}]' then raise exception 'replacement failed'; end if;
+  begin perform public.recipe_lab_pantry_offers('0041192103810',pg_temp.pack(),'replace','price-b',prior);
+    raise exception 'stale confirmation'; exception when serialization_failure then null; end;
+  perform set_config('test.linkrevision',(public.recipe_lab_pantry_offers('0041192103810',pg_temp.pack())->1->>'previousRevision'),true);
+end $$;
+reset role;
+-- A link in a different workspace cannot be discovered or moved even with its token.
+update recipe_lab_private.pantry_offer_links set workspace_id=gen_random_uuid();
+set local role authenticated;
+do $$ declare candidate jsonb:=public.recipe_lab_pantry_offers('0041192103810',pg_temp.pack())->1; begin
+ if candidate->>'previousRevision' is not null then raise exception 'foreign workspace exposed'; end if;
+ begin perform public.recipe_lab_pantry_offers('0041192103810',pg_temp.pack(),'replace','price-b',
+   candidate->'identity' || jsonb_build_object('previousRevision',current_setting('test.linkrevision')));
+   raise exception 'foreign workspace replacement'; exception when serialization_failure then null; end;
+end $$;
+reset role;
 update public.household_settings set payload='[]' where record_key='recipe-lab.local-prices.v1';
 set local role authenticated;
 do $$ begin
