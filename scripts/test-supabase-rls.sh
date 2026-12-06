@@ -25,3 +25,5 @@ for migration in supabase/migrations/*_shared_household_workspace.sql; do run_sq
 run_sql supabase/migrations/20261205235959_guard_pantry_package_size.sql
 run_sql supabase/migrations/20261206000000_household_lookup_budget.sql
 run_sql supabase/tests/shared_household_workspace.sql
+run_sql supabase/migrations/20261207000000_pantry_offer_links.sql
+run_sql supabase/tests/pantry_offer_links.sql

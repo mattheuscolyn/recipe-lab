@@ -74,6 +74,20 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
   const [pantryFilter, setPantryFilter] = useState<'all' | 'soon' | 'none'>('all')
   const [deletePantryId, setDeletePantryId] = useState<string | null>(null)
 
+  async function saveCatalogSize(barcode: string, expected: PantryProduct, size: NonNullable<PantryProduct['packageSize']>) {
+    const storage = appStorage()
+    if (storage instanceof CloudStorage) await storage.flush()
+    updateWeeklyOperations(storage,state => {
+      const current = state.products?.[barcode]
+      if (!current || current.ingredientId !== expected.ingredientId || current.variantId !== expected.variantId ||
+        current.packageSize?.unit !== expected.packageSize?.unit || current.packageSize?.amount !== expected.packageSize?.amount) {
+        throw new Error('This product changed. Reopen it before updating the labeled size.')
+      }
+      return {...state, products:{...state.products,[barcode]:{...current,packageSize:size}}}
+    })
+    if (storage instanceof CloudStorage) await storage.flush()
+    setStock({operations:loadWeeklyOperations(storage),error:null})
+  }
   const savePantryLot = (lot: PantryLot, product?: PantryProduct, continuous?: boolean) => {
     try {
       updateOperations((state) => {
@@ -212,7 +226,7 @@ export default function App({ account, accountNotice }: { account?: ReactNode; a
       <WeekNavigation weekStart={weekStart} onChange={setWeekStart}/>
     </section></main> : null}
     <footer className="app-footer"><span>Recipe Lab · Private account</span></footer>
-    {pantryDialog ? <PantryLotDialog key={pantryDialog.newLotId} scanning={pantryDialog.scanning} bulk={pantryDialog.bulk} products={operations.products} ingredients={pantryIngredients} lot={pantryDialog.lot} newLotId={pantryDialog.newLotId} returnFocus={pantryDialog.returnFocus} onClose={closePantry} onCreateIngredient={createPantryIngredient} onSave={savePantryLot}/> : null}
+    {pantryDialog ? <PantryLotDialog key={pantryDialog.newLotId} scanning={pantryDialog.scanning} bulk={pantryDialog.bulk} products={operations.products} ingredients={pantryIngredients} lot={pantryDialog.lot} newLotId={pantryDialog.newLotId} returnFocus={pantryDialog.returnFocus} onClose={closePantry} onSaveCatalogSize={saveCatalogSize} onCreateIngredient={createPantryIngredient} onSave={savePantryLot}/> : null}
   </div>
 }
 
