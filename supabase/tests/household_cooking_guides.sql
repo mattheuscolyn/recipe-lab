@@ -35,6 +35,10 @@ do $$ declare id uuid:='99999999-0000-4000-8000-000000000001'; n int; begin
   if public.recipe_lab_cooking_guide(id,'revision-fixture')#>>'{steps,0,instruction}' is distinct from 'Synthetic kitchen test marker' then raise exception 'member read'; end if;
   if public.recipe_lab_cooking_guide(id,'revision-old') is not null then raise exception 'wrong revision'; end if;
  end loop;
+ begin
+  insert into recipe_lab_private.household_cooking_guides default values;
+  raise exception 'member could write a guide';
+ exception when insufficient_privilege then null; end;
  perform pg_temp.actor(3);
  if public.recipe_lab_cooking_guide(id,'revision-fixture') is not null then raise exception 'outsider read'; end if;
  if has_function_privilege('anon','public.recipe_lab_cooking_guide(uuid,text)','execute')
@@ -46,5 +50,13 @@ set local role authenticated;
 select pg_temp.actor(2);
 do $$ begin
  if public.recipe_lab_cooking_guide('99999999-0000-4000-8000-000000000001','revision-fixture') is not null then raise exception 'revocation'; end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+ begin
+  perform public.recipe_lab_cooking_guide('99999999-0000-4000-8000-000000000001','revision-fixture');
+  raise exception 'anonymous RPC succeeded';
+ exception when insufficient_privilege then null; end;
 end $$;
 rollback;
