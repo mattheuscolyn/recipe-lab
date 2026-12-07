@@ -1,3 +1,5 @@
+import { LibraryCookingGuide } from './CookTonight'
+import type {RecipeV3} from '../domain/recipeV3'
 import { isSelectableIngredient, suspiciousIngredientName } from '../domain/ingredientNames'
 import { estimateBatchNutrition } from '../domain/batchNutrition'
 import { loadPrepReviews, savePrepReviews } from '../domain/householdPrepReview'
@@ -71,6 +73,7 @@ export function PersonalRecipeForm({
   recoveryError?: string | null;
   recoveryRaw?: string | null;
 }) {
+  const [cooking,setCooking] = useState<RecipeV3|null>(null)
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -362,6 +365,7 @@ export function PersonalRecipeForm({
     }
   };
 
+  if (cooking) return <LibraryCookingGuide recipe={cooking} ingredients={personalIngredientCatalog(library,canonicalIngredients)} onClose={()=>setCooking(null)}/>
   if (!open)
     return (
       <section className="personal-recipe-entry">
@@ -433,6 +437,7 @@ export function PersonalRecipeForm({
                     </div>
                   </header>
                   <div className="recipe-card-actions">
+                    <button type="button" onClick={()=>setCooking(recipe)}>Start cooking</button>
                     <button type="button" className="primary" ref={(button) => {
                       if (button) editButtons.current.set(id, button);
                       else editButtons.current.delete(id);

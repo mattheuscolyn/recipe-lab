@@ -1,5 +1,6 @@
 import { WORKSPACE_SCOPE_KEY } from '../domain/workspaceKeys'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { CookingGuideReader } from './cookingGuide'
+import { useCallback, lazy, Suspense, useEffect, useState } from 'react'
 import './account.css'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { ActionMenu } from '../components/ActionMenu'
@@ -56,6 +57,10 @@ function SignIn({ client }: { client: SupabaseClient }) {
 type Workspace = { storage: CloudStorage; household: Household }
 
 function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: string; email: string }) {
+  const readGuide = useCallback(async (recipeId: string, revisionId: string) => {
+    const { data, error } = await client.rpc('recipe_lab_cooking_guide', { p_recipe: recipeId, p_revision: revisionId })
+    return error ? null : data
+  }, [client])
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [appVersion, setAppVersion] = useState(0)
@@ -175,7 +180,7 @@ function SignedIn({ client, actor, email }: { client: SupabaseClient; actor: str
     </section>
   ) : null
   return <Suspense fallback={<p role="status">Opening My Recipes…</p>}>
-    <App key={appVersion} account={account} accountNotice={accountNotice}/>
+    <CookingGuideReader.Provider value={readGuide}><App key={appVersion} account={account} accountNotice={accountNotice}/></CookingGuideReader.Provider>
   </Suspense>
 }
 
