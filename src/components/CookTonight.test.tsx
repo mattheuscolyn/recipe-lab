@@ -73,3 +73,51 @@ it('opens a genuine accepted dinner from the Plan tab without modifying plan or 
   click('Back to plan')
   expect(JSON.stringify(localStorage)).toBe(before)
 })
+it('keeps a dinner’s selected batch amounts beside the direction and identifies original quantities',()=>{
+  const data=props(),recipe=data.plan.request.recipeSnapshot[0]
+  recipe.identity.title='Chickpea and spinach skillet'
+  const chickpeas=recipe.requirements[0]
+  chickpeas.originalText='Drained chickpeas'
+  chickpeas.selectedPlanningQuantity!.amount=240
+  const spinach=structuredClone(chickpeas)
+  spinach.requirementId='requirement-spinach'
+  spinach.originalText='Baby spinach'
+  spinach.selectedPlanningQuantity!.amount=75
+  recipe.requirements.push(spinach)
+  const step=recipe.steps[0]
+  step.instruction='Fold the spinach into the warm chickpeas.'
+  step.ingredientUses.push({requirementId:spinach.requirementId,use:'all',quantity:null})
+  const ui=render(<CookTonight {...data}/>);click('Open cooking guide')
+  expect(screen.getByText(step.instruction)).toBeVisible()
+  expect(screen.getByText('Drained chickpeas · 480 g')).toBeVisible()
+  expect(screen.getByText('Baby spinach · 150 g')).toBeVisible()
+  step.instruction='Fold 75 g spinach into the warm chickpeas.'
+  ui.rerender(<CookTonight {...data}/>)
+  expect(screen.getByText('Original direction for 1× recipe')).toBeVisible()
+  expect(screen.getByText(step.instruction)).not.toBeVisible()
+})
+it('shows independent notes with batch ingredients and requires reviewed reheating evidence',()=>{
+  const data=props(),r=data.plan.request.recipeSnapshot[0]
+  r.steps=[];r.legacyMethodSummary=['Fold together in the skillet.']
+  const ui=render(<CookTonight {...data}/>);click('Open cooking guide')
+  expect(screen.getByText(r.legacyMethodSummary[0])).toBeVisible()
+  expect(screen.getByText('40 g')).toBeVisible()
+  r.review.methodIndependentlyWritten=false;ui.rerender(<CookTonight {...data}/>)
+  expect(screen.queryByText(r.legacyMethodSummary[0])).toBeNull()
+  click('Back to plan');data.plan.draft.allocations[0].service='refrigerated-leftover'
+  r.suitability.reheatMethod={value:'Use the saved skillet method.',confidence:'reviewed',unknownReason:null,evidenceIds:['evidence-practice']}
+  ui.rerender(<CookTonight {...data}/>)
+  expect(screen.getByText('Use the saved skillet method.')).toBeVisible()
+  r.suitability.reheatMethod.evidenceIds=[];ui.rerender(<CookTonight {...data}/>)
+  expect(screen.getByText(/No reviewed reheating/)).toBeVisible()
+})
+it('uses the generating event and batch to choose alternatives when simultaneous routes share a revision',()=>{
+  const data=props(),plan=data.plan,r=plan.request.recipeSnapshot[0].requirements[0]
+  r.alternatives.push({alternativeId:'alternative-kale',label:'Chopped kale',canonicalIngredientId:'ingredient-kale',variantId:'variant-fresh',quantity:{...r.selectedPlanningQuantity!,amount:80},relationship:'either-or'})
+  const route=plan.draft.selectedRoutes[0]
+  route.ingredientSelections=[{requirementId:r.requirementId,selection:'alternative',alternativeId:'alternative-kale'}]
+  plan.draft.selectedRoutes.unshift({...route,routeId:'route-other',ingredientSelections:[]})
+  plan.draft.meals[0].routeId='route-other'
+  render(<CookTonight {...data}/>);click('Open cooking guide')
+  expect(screen.getByText('Chopped kale · 160 g')).toBeVisible()
+})

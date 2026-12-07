@@ -32,7 +32,7 @@ export function cookingFixture() {
     meals:[{meal:'dinner',date,status:'planned',mealRequirementId,recipeId,recipeRevisionId,routeId:'route-practice'}],
     allocations:[{mealRequirementId,allocationId:'allocation-practice',state:'proposed',service:'fresh',source:{kind:'planned-batch',batchId}}],
     batches:[{batchId,recipeId,recipeRevisionId,multiplier:2,state:'planned',plannedOutput:{kind:'source-serving',amount:4}}],
-    cookEvents:[{batchId,recipeId,recipeRevisionId,state:'planned',intendedAt}],
-    selectedRoutes:[{routeId:'route-practice',recipeRevisionId,cookingStartsAt:'2026-12-08T01:00:00Z',ingredientSelections:[]}],
+    cookEvents:[{cookEventId:'cook-event-practice',batchId,recipeId,recipeRevisionId,state:'planned',intendedAt}],
+    selectedRoutes:[{routeId:'route-practice',recipeId,recipeRevisionId,mealRequirementIds:[mealRequirementId],expectedReadyAt:intendedAt,cookingStartsAt:'2026-12-08T01:00:00Z',ingredientSelections:[]}],
   }} as unknown as AcceptedWeekPlan
 }

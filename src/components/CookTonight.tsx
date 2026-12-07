@@ -70,6 +70,10 @@ function Guide({recipe,batch,plan,route,ingredients,onClose}:{route?:Route;recip
   const batchAmount=(r:RecipeRequirementV3)=> r.alternatives.length && !selected(r) ? 'Check saved ingredient choice' :
     amount(alternative(r)?.quantity ?? (selected(r)?.selection==='alternative'?null:r.selectedPlanningQuantity),r)
   const url=source(recipe)
+  const notes = recipe.review.methodIndependentlyWritten ? recipe.legacyMethodSummary.filter(line=>line !== 'Follow your own private recipe method. Recipe Lab stores planning facts, not an invented method.') : []
+  const scaled = batch.multiplier !== 1
+  const numbered = (line:string) => /[0-9¼½¾⅓⅔⅛⅜⅝⅞]|\b(one|two|three|four|half|quarter|third|double|single)\b/i.test(line)
+  const scaleWarning = 'Original recipe quantities. Use the batch ingredient amounts in the guide for this plan. Temperatures and times stay as written.'
   return <section className="cook-guide" aria-label="Cooking guide">
     <header><div><small>Planned batch · {batch.multiplier}× recipe</small><h2>{recipe.identity.title}</h2></div><button onClick={onClose}>Back to plan</button></header>
     <div className="cook-layout"><aside><h3>Before you start</h3>
@@ -79,14 +83,14 @@ function Guide({recipe,batch,plan,route,ingredients,onClose}:{route?:Route;recip
       {url && <a href={url} target="_blank" rel="noreferrer">Open original recipe ↗</a>}
     </aside><div className="cook-step">{step ? <>
       <label>Jump to step <select value={index} onChange={e=>move(Number(e.target.value))}>{steps.map((s,i)=><option key={s.stepId} value={i}>{i+1} · {s.stage}</option>)}</select></label>
-      <h3 tabIndex={-1} ref={heading}>Step {index+1} of {steps.length}</h3><p className="cook-instruction">{step.instruction}</p>
+      <h3 tabIndex={-1} ref={heading}>Step {index+1} of {steps.length}</h3>{scaled && numbered(step.instruction) ? <details><summary>Original direction for 1× recipe</summary><p>{scaleWarning}</p><p className="cook-instruction">{step.instruction}</p></details> : <p className="cook-instruction">{step.instruction}</p>}
       {step.ingredientUses.map((use,i)=>{const r=included.find(x=>x.requirementId===use.requirementId);return r && <p key={i}>{describe(r)} · {use.use==='quantity'?(alternative(r)?'Check source for divided amount':amount(use.quantity,r)):use.use==='all'?batchAmount(r):use.use==='remaining'?'remaining amount':'divided; see source for amount'}</p>})}
       {step.equipmentIds.map(id=>recipe.equipment.find(e=>e.equipmentId===id && reviewed(e.evidenceIds))).map(e=>e && <p key={e.equipmentId}>Equipment · {e.kind} {e.sizeOrCapacity}</p>)}
       {step.blockingStepIds.length>0 && <p>After step {step.blockingStepIds.map(id=>steps.findIndex(s=>s.stepId===id)+1).join(', ')}</p>}
       {step.timer && <Timer key={step.stepId} {...step.timer} storageKey={key+'/'+step.stepId+'/timer'}/>}
       {batch.multiplier!==1 && <small>Ingredient amounts follow the planned batch. Directions and timers use the saved recipe wording.</small>}
       <nav aria-label="Recipe steps"><button disabled={index===0} onClick={()=>move(index-1)}>Back</button>{index+1<steps.length?<button onClick={()=>move(index+1)}>Next step</button>:<button onClick={onClose}>Finish reading</button>}</nav>
-    </>:<><h3 tabIndex={-1} ref={heading}>Recipe overview</h3><p>Reviewed step-by-step directions are unavailable for this saved revision.</p><p>{recipe.identity.description}</p>{recipe.legacyMethodSummary.length>0 && <details><summary>Saved method notes · unverified</summary>{recipe.legacyMethodSummary.map((line,i)=><p key={i}>{line}</p>)}</details>}</>}
+    </>:<><h3 tabIndex={-1} ref={heading}>Recipe overview</h3><p>Reviewed step-by-step directions are unavailable for this saved revision.</p><p>{recipe.identity.description}</p>{notes.length>0 && <section><h4>Saved method notes · unverified</h4>{scaled && <p>These notes describe the original 1× recipe. Check the batch ingredient list for planned amounts.</p>}<ol>{notes.map((line,i)=><li key={i}>{line}</li>)}</ol></section>}</>}
     </div></div></section>
 }
 export function CookTonight({plan:current,otherWeeks,operations,ingredients}:Props) {
@@ -95,7 +99,7 @@ export function CookTonight({plan:current,otherWeeks,operations,ingredients}:Pro
   const plan=[current,...Object.values(otherWeeks ?? {}).filter(p=>p.request.horizon.start!==current?.request.horizon.start)].find(p=>
     p?.request.mealRequirements.some(r=>localDateForInstant(new Date(now).toISOString(),r.timeZone)===r.date))
   const meals=plan?tonightMeals(plan,now):[]
-  const cards=new Map<string,{title:string;note:string;batch?:Batch;recipe?:RecipeV3;route?:Route;time?:string}>()
+  const cards=new Map<string,{title:string;note:string;batch?:Batch;recipe?:RecipeV3;route?:Route;time?:string;reheat?:string}>()
   for(const meal of meals) {
     const slot=plan!.request.mealRequirements.find(r=>r.mealRequirementId===meal.mealRequirementId)!
     const allocations=plan!.draft.allocations.filter(a=>a.mealRequirementId===slot.mealRequirementId && a.state!=='cancelled')
@@ -105,17 +109,21 @@ export function CookTonight({plan:current,otherWeeks,operations,ingredients}:Pro
       const event=batch && plan!.draft.cookEvents.find(e=>e.batchId===batch.batchId && e.recipeId===batch.recipeId && e.recipeRevisionId===batch.recipeRevisionId && e.state!=='cancelled')
       const recipe=plan!.request.recipeSnapshot.find(r=>r.identity.recipeId===(batch?.recipeId??meal.recipeId) && r.identity.revisionId===(batch?.recipeRevisionId??meal.recipeRevisionId))
       const title=recipe?.identity.title??'Planned dinner'
-      const route=plan!.draft.selectedRoutes.find(r=>r.routeId===meal.routeId && r.recipeRevisionId===recipe?.identity.revisionId)
+      const matchingRoutes=plan!.draft.selectedRoutes.filter(r=>r.recipeId===batch?.recipeId && r.recipeRevisionId===batch?.recipeRevisionId && r.mealRequirementIds.includes(slot.mealRequirementId) && r.expectedReadyAt===event?.intendedAt)
+      // The generator gives a batch, its event and its route the same suffix.
+      const route=matchingRoutes.find(r=>batch?.batchId==='batch-'+r.routeId.replace(/^route-/, '') && event?.cookEventId==='cook-event-'+r.routeId.replace(/^route-/, ''))
       const timeLabel=(iso:string)=>new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:slot.timeZone}).format(new Date(iso))
       const time=route?.cookingStartsAt && event ? 'Start '+timeLabel(route.cookingStartsAt)+' · Ready '+timeLabel(event.intendedAt) : undefined
       const note=operations.eaten[slot.mealRequirementId] || a.state==='served'?'Meal recorded':a.service!=='fresh'?'Planned leftovers':batch && (operations.cooked[batch.batchId] || batch.state==='prepared' || event?.state==='completed')?'Already prepared':!event || localDateForInstant(event.intendedAt,slot.timeZone)!==meal.date?'See the saved cooking schedule':''
-      cards.set((batch?.batchId??a.allocationId)+note,{title,note,batch,recipe,route,time})
+      const method=recipe?.suitability.reheatMethod
+      const reheat=note==='Planned leftovers' && batch && recipe?.review.safetyReviewed && method?.confidence==='reviewed' && method.value && method.evidenceIds.length && method.evidenceIds.every(id=>recipe.source.evidence.some(e=>e.evidenceId===id && e.confidence==='reviewed')) ? method.value : undefined
+      cards.set((batch?.batchId??a.allocationId)+note,{title,note,batch,recipe,route,time,reheat})
     }
   }
   const active=[...cards.values()].find(c=>!c.note && c.batch?.batchId===open)
   if(plan && active?.recipe && active.batch) return <Guide key={plan.acceptedAt+active.batch.batchId+active.recipe.identity.revisionId} recipe={active.recipe} route={active.route} batch={active.batch} plan={plan} ingredients={ingredients} onClose={()=>{setOpen(null);requestAnimationFrame(()=>document.getElementById('cook-tonight-heading')?.focus())}}/>
   return <section className="cook-tonight"><h2 id="cook-tonight-heading" tabIndex={-1}>Cook tonight</h2>
     {!cards.size && <p>{current?'No dinner scheduled for today in this saved plan.':'Save a meal plan to see tonight’s dinner here.'}</p>}
-    {[...cards].map(([id,c])=><div key={id}><strong>{c.title}</strong>{!c.note && c.time && <span>{c.time}</span>}{c.note?<span>{c.note}</span>:c.batch && c.recipe?<button onClick={()=>setOpen(c.batch!.batchId)}>{cards.size===1?'Open cooking guide':'Cook '+c.title}</button>:<span>Recipe revision unavailable</span>}</div>)}
+    {[...cards].map(([id,c])=><div key={id}><strong>{c.title}</strong>{!c.note && c.time && <span>{c.time}</span>}{c.note?<span>{c.note}{c.note==='Planned leftovers' && <p>{c.reheat ?? 'No reviewed reheating directions saved for this meal.'}</p>}</span>:c.batch && c.recipe?<button onClick={()=>setOpen(c.batch!.batchId)}>{cards.size===1?'Open cooking guide':'Cook '+c.title}</button>:<span>Recipe revision unavailable</span>}</div>)}
   </section>
 }
