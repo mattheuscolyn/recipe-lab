@@ -15,15 +15,22 @@ create table recipe_lab_private.household_cooking_guides (
 alter table recipe_lab_private.household_cooking_guides enable row level security;
 revoke all on recipe_lab_private.household_cooking_guides from public, anon, authenticated;
 
-create function public.recipe_lab_cooking_guide(p_recipe uuid,p_revision text)
+create function recipe_lab_private.cooking_guide(p_recipe uuid,p_revision text)
 returns jsonb language sql stable security definer set search_path='' as $$
   select g.guide from recipe_lab_private.household_cooking_guides g
   join public.recipe_revisions r using (household_id,recipe_id,revision_id)
-  where g.workspace_id=(select recipe_lab_private.operational_scope())
+  where (select auth.uid()) is not null
+    and g.workspace_id=(select recipe_lab_private.operational_scope())
     and g.household_id=(select recipe_lab_private.shared_catalog_scope())
     and g.recipe_id=p_recipe and g.revision_id=p_revision
     and r.snapshot#>>'{recipe,source,rights,factualMetadataUse}'='private-household'
     and r.snapshot#>>'{recipe,source,rights,methodTextUse}'='independent-summary-only'
 $$;
-revoke all on function public.recipe_lab_cooking_guide(uuid,text) from public,anon,authenticated;
-grant execute on function public.recipe_lab_cooking_guide(uuid,text) to authenticated;
+create function public.recipe_lab_cooking_guide(p_recipe uuid,p_revision text)
+returns jsonb language sql stable security invoker set search_path='' as $$
+  select recipe_lab_private.cooking_guide(p_recipe,p_revision);
+$$;
+revoke all on function recipe_lab_private.cooking_guide(uuid,text),
+  public.recipe_lab_cooking_guide(uuid,text) from public,anon,authenticated;
+grant execute on function recipe_lab_private.cooking_guide(uuid,text),
+  public.recipe_lab_cooking_guide(uuid,text) to authenticated;

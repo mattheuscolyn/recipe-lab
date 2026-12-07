@@ -10,7 +10,7 @@ const overlay = z.object({
   equipment: z.array(equipmentRequirementSchema),
 }).strict()
 
-function applyGuide(base: RecipeV3, raw: unknown) {
+export function applyReviewedHouseholdGuide(base: RecipeV3, raw: unknown) {
   const value = overlay.safeParse(raw)
   if (!value.success || base.source.rights.factualMetadataUse !== 'private-household' ||
       base.source.rights.methodTextUse !== 'independent-summary-only') return null
@@ -38,7 +38,7 @@ export function useHouseholdGuide(base: RecipeV3) {
       const request = ++generation
       if (document.hidden) { setLoaded(null); return }
       try {
-        const recipe = applyGuide(base, await reader(base.identity.recipeId, base.identity.revisionId))
+        const recipe = applyReviewedHouseholdGuide(base, await reader(base.identity.recipeId, base.identity.revisionId))
         if (request === generation) setLoaded(recipe ? {base,read:reader,recipe} : null)
       } catch { if (request === generation) setLoaded(null) }
     }

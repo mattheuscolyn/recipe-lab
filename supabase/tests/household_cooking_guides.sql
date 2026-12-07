@@ -28,6 +28,14 @@ insert into recipe_lab_private.household_cooking_guides
 select w.id,c.household_id,'99999999-0000-4000-8000-000000000001','revision-fixture',true,true,
 '{"steps":[{"instruction":"Synthetic kitchen test marker"}],"evidence":[],"equipment":[]}'::jsonb
 from recipe_lab_private.operational_workspace w cross join recipe_lab_private.shared_recipe_catalog c;
+do $$ declare wrapper regprocedure := 'public.recipe_lab_cooking_guide(uuid,text)'::regprocedure;
+ helper regprocedure := 'recipe_lab_private.cooking_guide(uuid,text)'::regprocedure;
+begin
+ if (select prosecdef from pg_proc where oid=wrapper) or not (select prosecdef from pg_proc where oid=helper)
+ or has_function_privilege('anon',helper,'execute') or has_function_privilege('anon',wrapper,'execute')
+ or not has_function_privilege('authenticated',helper,'execute') or not has_function_privilege('authenticated',wrapper,'execute')
+ then raise exception 'guide RPC privilege boundary'; end if;
+end $$;
 set local role authenticated;
 do $$ declare id uuid:='99999999-0000-4000-8000-000000000001'; n int; begin
  for n in 1..2 loop
