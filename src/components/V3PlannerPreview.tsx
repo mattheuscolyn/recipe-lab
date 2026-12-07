@@ -1,3 +1,4 @@
+import { CookTonight } from "./CookTonight";
 import { loadPackageOffers } from '../domain/basketPricing'
 import { curatedRecipes } from '../domain/recipeNotes'
 import { appStorage } from '../cloud/storage'
@@ -113,6 +114,7 @@ export function V3PlannerPreview({
         </div> : null}
       </div>
 
+      <CookTonight key={acceptedPlan?.fingerprint} plan={acceptedPlan?.current} otherWeeks={acceptedPlan?.weeks} operations={operations} ingredients={cookingIngredients}/>
       <GenerateWeekExperience
         weekStart={weekStart}
         timeZone={timeZone}
