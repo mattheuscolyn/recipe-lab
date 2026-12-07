@@ -107,7 +107,9 @@ export function CookTonight({plan:current,otherWeeks,operations,ingredients}:Pro
       const src=a.source
       const batch=src.kind==='planned-batch'?plan!.draft.batches.find(b=>b.batchId===src.batchId && b.state!=='cancelled'):undefined
       const event=batch && plan!.draft.cookEvents.find(e=>e.batchId===batch.batchId && e.recipeId===batch.recipeId && e.recipeRevisionId===batch.recipeRevisionId && e.state!=='cancelled')
-      const recipe=plan!.request.recipeSnapshot.find(r=>r.identity.recipeId===(batch?.recipeId??meal.recipeId) && r.identity.revisionId===(batch?.recipeRevisionId??meal.recipeRevisionId))
+      const lot=src.kind==='prepared-lot' ? plan!.request.preparedLots.find(l=>l.preparedFoodLotId===src.preparedFoodLotId) : undefined
+      const origin=batch ?? lot
+      const recipe=origin && plan!.request.recipeSnapshot.find(r=>r.identity.recipeId===origin.recipeId && r.identity.revisionId===origin.recipeRevisionId)
       const title=recipe?.identity.title??'Planned dinner'
       const matchingRoutes=plan!.draft.selectedRoutes.filter(r=>r.recipeId===batch?.recipeId && r.recipeRevisionId===batch?.recipeRevisionId && r.mealRequirementIds.includes(slot.mealRequirementId) && r.expectedReadyAt===event?.intendedAt)
       // The generator gives a batch, its event and its route the same suffix.
@@ -116,7 +118,7 @@ export function CookTonight({plan:current,otherWeeks,operations,ingredients}:Pro
       const time=route?.cookingStartsAt && event ? 'Start '+timeLabel(route.cookingStartsAt)+' · Ready '+timeLabel(event.intendedAt) : undefined
       const note=operations.eaten[slot.mealRequirementId] || a.state==='served'?'Meal recorded':a.service!=='fresh'?'Planned leftovers':batch && (operations.cooked[batch.batchId] || batch.state==='prepared' || event?.state==='completed')?'Already prepared':!event || localDateForInstant(event.intendedAt,slot.timeZone)!==meal.date?'See the saved cooking schedule':''
       const method=recipe?.suitability.reheatMethod
-      const reheat=note==='Planned leftovers' && batch && recipe?.review.safetyReviewed && method?.confidence==='reviewed' && method.value && method.evidenceIds.length && method.evidenceIds.every(id=>recipe.source.evidence.some(e=>e.evidenceId===id && e.confidence==='reviewed')) ? method.value : undefined
+      const reheat=note==='Planned leftovers' && recipe?.review.safetyReviewed && method?.confidence==='reviewed' && method.value && method.evidenceIds.length && method.evidenceIds.every(id=>recipe.source.evidence.some(e=>e.evidenceId===id && e.confidence==='reviewed')) ? method.value : undefined
       cards.set((batch?.batchId??a.allocationId)+note,{title,note,batch,recipe,route,time,reheat})
     }
   }
