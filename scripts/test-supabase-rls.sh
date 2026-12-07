@@ -27,3 +27,5 @@ run_sql supabase/migrations/20261206000000_household_lookup_budget.sql
 run_sql supabase/tests/shared_household_workspace.sql
 run_sql supabase/migrations/20261207000000_pantry_offer_links.sql
 run_sql supabase/tests/pantry_offer_links.sql
+run_sql supabase/migrations/20261208000000_household_cooking_guides.sql
+run_sql supabase/tests/household_cooking_guides.sql

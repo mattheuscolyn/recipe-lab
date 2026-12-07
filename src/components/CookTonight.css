@@ -1,0 +1,13 @@
+.cook-tonight,.cook-guide{background:#faf8ef;color:#202d24;border:1px solid #d3d8c8;border-radius:16px;padding:clamp(1rem,3vw,2rem);margin:1rem 0}
+.cook-tonight>div,.cook-guide header,.cook-step nav{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.cook-tonight>div{margin-top:1rem}.cook-guide button,.cook-guide select,.cook-tonight button,.cook-guide summary{min-height:48px;padding:.7rem 1rem}
+.cook-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:2rem;margin-top:1.5rem}
+.cook-layout aside{border-inline-end:1px solid #d3d8c8;padding-inline-end:1rem}.cook-layout li{margin:.6rem 0}
+.cook-instruction{font-size:clamp(1.35rem,2.5vw,2rem);line-height:1.45;max-width:38ch}.cook-step nav{margin-top:2rem}
+.cook-guide :focus-visible,.cook-tonight :focus-visible{outline:3px solid #275844;outline-offset:3px}
+.cook-timer small{display:block}.cook-guide a{display:inline-block;padding:.75rem 0}
+@media(orientation:portrait),(max-width:700px){.cook-layout{grid-template-columns:1fr;gap:1rem}.cook-layout aside{border:0;border-bottom:1px solid #d3d8c8;padding:0 0 1rem}}
+
+.cook-step nav button:last-child{background:#23543b;color:white;font-weight:700;min-width:9rem}
+.cook-step nav{position:sticky;bottom:.5rem;background:#faf8ef;padding:.5rem;border-radius:.75rem}
+@media(orientation:portrait),(max-width:700px){.cook-step{grid-row:1}.cook-layout aside{border-block-start:1px solid #d3d8c8}}
