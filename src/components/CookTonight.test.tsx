@@ -20,9 +20,11 @@ it('opens the plan-local dinner, scales the batch, resumes and reconciles a time
   const ui=render(<CookTonight {...data}/>)
   click('Open cooking guide')
   expect(screen.getByText('Set out the practice bowl.')).toBeVisible()
-  expect(screen.getByText(/Practice oats · 40 g/)).toBeVisible()
+  expect(screen.getByText('40 g', {selector:'.cook-uses strong'})).toBeVisible()
   expect(button('Back')).toBeDisabled()
-  click('Next step');click('Start timer')
+  click('Next step');click('Start timer');click('Back')
+  expect(screen.getByText('Step 2 · Practice rest')).toBeVisible()
+  expect(button('Clear timer')).toBeVisible();click('Next step')
   click('Back to plan');click('Open cooking guide')
   expect(screen.getByText('Step 2 of 2')).toBeVisible()
   vi.setSystemTime(new Date('2026-12-08T02:02:00Z'));act(()=>document.dispatchEvent(new Event('visibilitychange')))
@@ -60,7 +62,7 @@ it('offers the correct revisions for split dinners and keeps divided amounts una
   expect(button('Cook Second dish')).toBeEnabled()
   click('Cook Practice bowl')
   expect(screen.getByText(/divided; see source for amount/)).toBeVisible()
-  expect(screen.queryByText(/Practice oats · 40 g/)).toBeNull()
+  expect(screen.queryByText(/40 g Practice oats/)).toBeNull()
   click('Next step');click('Back to plan');click('Cook Second dish')
   expect(screen.getByText('Step 1 of 2')).toBeVisible()
 })
@@ -89,8 +91,8 @@ it('keeps a dinner’s selected batch amounts beside the direction and identifie
   step.ingredientUses.push({requirementId:spinach.requirementId,use:'all',quantity:null})
   const ui=render(<CookTonight {...data}/>);click('Open cooking guide')
   expect(screen.getByText(step.instruction)).toBeVisible()
-  expect(screen.getByText('Drained chickpeas · 480 g')).toBeVisible()
-  expect(screen.getByText('Baby spinach · 150 g')).toBeVisible()
+  expect(screen.getByText('480 g', {selector:'.cook-uses strong'}).parentElement).toHaveTextContent('480 g Drained chickpeas')
+  expect(screen.getByText('150 g', {selector:'.cook-uses strong'}).parentElement).toHaveTextContent('150 g Baby spinach')
   step.instruction='Fold 75 g spinach into the warm chickpeas.'
   ui.rerender(<CookTonight {...data}/>)
   expect(screen.getByText('Original direction for 1× recipe')).toBeVisible()
@@ -119,5 +121,24 @@ it('uses the generating event and batch to choose alternatives when simultaneous
   plan.draft.selectedRoutes.unshift({...route,routeId:'route-other',ingredientSelections:[]})
   plan.draft.meals[0].routeId='route-other'
   render(<CookTonight {...data}/>);click('Open cooking guide')
-  expect(screen.getByText('Chopped kale · 160 g')).toBeVisible()
+  expect(screen.getByText('160 g', {selector:'.cook-uses strong'}).parentElement).toHaveTextContent('160 g Chopped kale')
+})
+
+it('keeps simultaneous timers independently labelled and clearable across steps',()=>{
+  const data=props()
+  data.plan.request.recipeSnapshot[0].steps[0].timer={label:'Warm pan',seconds:60}
+  render(<CookTonight {...data}/>);click('Open cooking guide');click('Start timer');click('Next step');click('Start timer')
+  expect(screen.getAllByRole('button',{name:'Clear timer'})).toHaveLength(2)
+  fireEvent.click(screen.getAllByRole('button',{name:'Clear timer'})[0])
+  expect(screen.queryByText('Step 1 · Warm pan')).toBeNull()
+  expect(screen.getByText('Step 2 · Practice rest')).toBeVisible()
+})
+
+it('shows the scaled amount first and preserves approximation and optional preparation',()=>{
+  const data=props(),r=data.plan.request.recipeSnapshot[0].requirements[0]
+  Object.assign(r,{originalText:'Hoisin',optional:true,preparation:'stirred'})
+  Object.assign(r.selectedPlanningQuantity!,{amount:0.125,unit:'cup',approximate:true})
+  render(<CookTonight {...data}/>);click('Open cooking guide')
+  expect(screen.getByText('about ¼ cup',{selector:'.cook-uses strong'}).parentElement)
+    .toHaveTextContent('about ¼ cup Hoisin (optional) · stirred')
 })

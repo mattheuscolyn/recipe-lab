@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CanonicalIngredient } from '../domain/catalog'
 import { localDateForInstant, type Batch } from '../domain/planningV3'
 import { computeRecipeV3Readiness, type QuantityFact, type RecipeRequirementV3, type RecipeV3 } from '../domain/recipeV3'
@@ -28,18 +28,24 @@ function tonightMeals(plan:AcceptedWeekPlan, now:number) {
   })
 }
 
+const kitchenFractions = new Map([[0.25,'¼'],[0.5,'½'],[0.75,'¾']])
 function quantity(q:QuantityFact|null, req:RecipeRequirementV3, batch:Batch) {
   if (!q || req.scaling==='review-required' && batch.multiplier!==1) return req.nonQuantified?.replaceAll('-',' ') ?? 'See source for amount'
   const factor = req.scaling==='fixed' ? 1 : batch.multiplier
-  const format = (value:number) => Number((value*factor).toPrecision(5))
+  const format = (value:number) => {
+    const scaled = Number((value*factor).toPrecision(5))
+    const whole = Math.floor(scaled)
+    const fraction = kitchenFractions.get(scaled-whole)
+    return fraction ? (whole || '') + fraction : String(scaled)
+  }
   if (req.scaling==='whole-item' && q.amount!==null && !Number.isInteger(q.amount*factor)) return 'Check source for partial item'
   const amount = q.amount!==null ? format(q.amount) : q.range ? format(q.range.min)+'–'+format(q.range.max) : null
-  return amount===null ? 'See source for amount' : (q.approximate?'about ':'')+amount+' '+unitLabel(q.unit)
+  return amount===null ? 'See source for amount' : (q.approximate?'about ':'')+amount+' '+(q.unit==='clove' && q.amount!==null && q.amount*factor!==1 ? 'cloves' : unitLabel(q.unit))
 }
 function source(recipe:RecipeV3) {
   try { const url=new URL(recipe.source.canonicalUrl); return ['http:','https:'].includes(url.protocol) && !url.hostname.endsWith('.invalid') ? url.href : null } catch {return null}
 }
-function Timer({label,seconds,storageKey}:{label:string;seconds:number;storageKey:string}) {
+function Timer({label,seconds,storageKey,current,position}:{label:string;seconds:number;storageKey:string;current:boolean;position:number}) {
   const now=useClock(1000)
   const [end,setEnd]=useState<number|null>(()=>{try {const n=Number(localStorage.getItem(storageKey));return n>0 && Number.isFinite(n)?n:null}catch{return null}})
   function change(value:number|null) {
@@ -47,12 +53,13 @@ function Timer({label,seconds,storageKey}:{label:string;seconds:number;storageKe
     try {if(value===null)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,String(value))} catch { /* Works in memory when storage is unavailable. */ }
   }
   const left=end===null?seconds:Math.min(seconds,Math.max(0,Math.ceil((end-now)/1000)))
-  return <div className="cook-timer"><strong>{label}</strong> <span>{Math.floor(left/60)}:{String(left%60).padStart(2,'0')}</span>
+  if (!current && end===null) return null
+  return <div className="cook-timer"><strong>Step {position} · {label}</strong> <span>{Math.floor(left/60)}:{String(left%60).padStart(2,'0')}</span>
     <button type="button" onClick={()=>change(end===null?Date.now()+seconds*1000:null)}>{end===null?'Start timer':'Clear timer'}</button>
     {end!==null && <small role="status">{left===0?'Timer finished.':'Check here for elapsed time. No background alarm.'}</small>}</div>
 }
 type Route = AcceptedWeekPlan['draft']['selectedRoutes'][number]
-function Guide({recipe:base,batch,session,fromLibrary=false,route,ingredients,onClose}:{session:string;fromLibrary?:boolean;route?:Route;recipe:RecipeV3;batch:Batch;ingredients:CanonicalIngredient[];onClose:()=>void}) {
+function Guide({recipe:base,batch,session,fromLibrary=false,route,ingredients,onClose,scaleControl}:{session:string;fromLibrary?:boolean;scaleControl?:ReactNode;route?:Route;recipe:RecipeV3;batch:Batch;ingredients:CanonicalIngredient[];onClose:()=>void}) {
   const household = useHouseholdGuide(base)
   const recipe = household ?? base
   const evidence = new Set(recipe.source.evidence.filter(e=>e.confidence==='reported'||e.confidence==='reviewed').map(e=>e.evidenceId))
@@ -65,7 +72,15 @@ function Guide({recipe:base,batch,session,fromLibrary=false,route,ingredients,on
   const index=Math.max(0,steps.findIndex((_,i)=>progressId(i)===stepId))
   const step=steps[index]
   const heading=useRef<HTMLHeadingElement>(null)
-  useEffect(()=>{heading.current?.focus({preventScroll:true})},[index])
+  const guide=useRef<HTMLElement>(null)
+  const stepAvailable=Boolean(step)
+  useEffect(()=>{
+    if (stepAvailable) guide.current?.scrollIntoView?.({block:'start',behavior:'instant'})
+  },[stepAvailable])
+  useEffect(()=>{
+    heading.current?.focus({preventScroll:true})
+    if (stepAvailable) heading.current?.scrollIntoView?.({block:'nearest',behavior:'instant'})
+  },[index,stepAvailable])
   function move(i:number) {const id=progressId(i);if(id){setStepId(id);try{localStorage.setItem(key,id)}catch{/* in-memory navigation */}}}
   const selected=(r:RecipeRequirementV3)=>route?.ingredientSelections.find(x=>x.requirementId===r.requirementId)
   const alternative=(r:RecipeRequirementV3)=>r.alternatives.find(a=>a.alternativeId===selected(r)?.alternativeId)
@@ -79,24 +94,28 @@ function Guide({recipe:base,batch,session,fromLibrary=false,route,ingredients,on
   const scaled = batch.multiplier !== 1
   const numbered = (line:string) => /[0-9¼½¾⅓⅔⅛⅜⅝⅞]|\b(one|two|three|four|half|quarter|third|double|single)\b/i.test(line)
   const scaleWarning = 'Original recipe quantities. Use the batch ingredient amounts in the guide for this plan. Temperatures and times stay as written.'
-  return <section className="cook-guide" aria-label="Cooking guide">
-    <header><div><small>{fromLibrary?"Recipe batch":"Planned batch"} · {batch.multiplier}× recipe</small><h2>{recipe.identity.title}</h2></div><button onClick={onClose}>{fromLibrary?"Back to My Recipes":"Back to plan"}</button></header>
-    <div className="cook-layout"><aside><h3>Before you start</h3>
+  const stepEquipment=step?.equipmentIds.flatMap(id=>{
+    const item=recipe.equipment.find(e=>e.equipmentId===id && reviewed(e.evidenceIds))
+    return item ? [item] : []
+  }) ?? []
+  return <section ref={guide} className="cook-guide" aria-label="Cooking guide">
+    <header><div><small>{fromLibrary?"Recipe batch":"Planned batch"} · {batch.multiplier}× recipe</small><h2>{recipe.identity.title}</h2></div><div className="cook-header-actions">{scaleControl}<button onClick={onClose}>{fromLibrary?"Back to My Recipes":"Back to plan"}</button></div></header>
+    <div className="cook-layout"><details className="cook-reference" open={!step} key={step?'guided':'overview'}><summary>Prep &amp; batch ingredients</summary><aside><h3>Before you start</h3>
       <p>{batch.plannedOutput.amount} {batch.plannedOutput.kind==='discrete-item'?batch.plannedOutput.itemName:batch.plannedOutput.kind==='fixed-portion'?'fixed portions':'source servings'}</p>
       {recipe.equipmentReviewState!=='unknown' && recipe.equipment.filter(e=>reviewed(e.evidenceIds)).map(e=><p key={e.equipmentId}>{e.quantity} × {e.kind} {e.sizeOrCapacity}</p>)}
-      <details open={!step}><summary>Batch ingredients ({included.length})</summary><ul>{included.map(r=><li key={r.requirementId}><strong>{describe(r)}</strong>{r.optional?' (optional)':''}<br/>{batchAmount(r)}{r.preparation?' · '+r.preparation:''}</li>)}</ul></details>
+      {stepEquipment.length>0 && <div><h4>For this step</h4><ul>{stepEquipment.map(e=><li key={e.equipmentId}>{e.kind} {e.sizeOrCapacity}</li>)}</ul></div>}
+      <div><h4>Batch ingredients ({included.length})</h4><ul>{included.map(r=><li key={r.requirementId}><strong>{describe(r)}</strong>{r.optional?' (optional)':''}<br/>{batchAmount(r)}{r.preparation?' · '+r.preparation:''}</li>)}</ul></div>
       {url && <a href={url} target="_blank" rel="noreferrer">Open original recipe ↗</a>}
-    </aside><div className="cook-step">{step ? <>
-      <label>Jump to step <select value={index} onChange={e=>move(Number(e.target.value))}>{steps.map((s,i)=><option key={s.stepId} value={i}>{i+1} · {s.stage}</option>)}</select></label>
+    </aside></details><div className="cook-step">{step ? <>
       <h3 tabIndex={-1} ref={heading}>Step {index+1} of {steps.length}</h3>{scaled && numbered(step.instruction) ? <details><summary>Original direction for 1× recipe</summary><p>{scaleWarning}</p><p className="cook-instruction">{step.instruction}</p></details> : <p className="cook-instruction">{step.instruction}</p>}
-      {step.ingredientUses.map((use,i)=>{const r=included.find(x=>x.requirementId===use.requirementId);return r && <p key={i}>{describe(r)} · {use.use==='quantity'?(alternative(r)?'Check source for divided amount':amount(use.quantity,r)):use.use==='all'?batchAmount(r):use.use==='remaining'?'remaining amount':'divided; see source for amount'}</p>})}
-      {step.equipmentIds.map(id=>recipe.equipment.find(e=>e.equipmentId===id && reviewed(e.evidenceIds))).map(e=>e && <p key={e.equipmentId}>Equipment · {e.kind} {e.sizeOrCapacity}</p>)}
+      <ul className="cook-uses" aria-label="Ingredients for this step">{step.ingredientUses.map((use,i)=>{const r=included.find(x=>x.requirementId===use.requirementId);return r && <li key={i}><strong>{use.use==='quantity'?(alternative(r)?'Check source for divided amount':amount(use.quantity,r)):use.use==='all'?batchAmount(r):use.use==='remaining'?'remaining amount':'divided; see source for amount'}</strong> {describe(r)}{r.optional?' (optional)':''}{r.preparation?' · '+r.preparation:''}</li>})}</ul>
       {step.blockingStepIds.length>0 && <p>After step {step.blockingStepIds.map(id=>steps.findIndex(s=>s.stepId===id)+1).join(', ')}</p>}
-      {step.timer && <Timer key={step.stepId} {...step.timer} storageKey={key+'/'+progressId(index)+'/timer'}/>}
       {batch.multiplier!==1 && <small>Ingredient amounts follow the planned batch. Directions and timers use the saved recipe wording.</small>}
-      <nav aria-label="Recipe steps"><button disabled={index===0} onClick={()=>move(index-1)}>Back</button>{index+1<steps.length?<button onClick={()=>move(index+1)}>Next step</button>:<button onClick={onClose}>Finish reading</button>}</nav>
+
     </>:<><h3 tabIndex={-1} ref={heading}>Recipe overview</h3><p>Reviewed step-by-step directions are unavailable for this saved revision.</p><p>{recipe.identity.description}</p>{notes.length>0 && <section><h4>Saved method notes · unverified</h4>{scaled && <p>These notes describe the original 1× recipe. Check the batch ingredient list for planned amounts.</p>}<ol>{notes.map((line,i)=><li key={i}>{line}</li>)}</ol></section>}</>}
-    </div></div></section>
+    </div></div>{step && <footer className="cook-controls"><div className="cook-timers">{steps.map((s,i)=>s.timer && <Timer key={key+'/'+progressId(i)} {...s.timer} position={i+1} current={index===i} storageKey={key+'/'+progressId(i)+'/timer'}/>)}</div>
+      <nav aria-label="Recipe steps"><button disabled={index===0} onClick={()=>move(index-1)}>Back</button><label className="cook-position"><span aria-hidden="true">{index+1} of {steps.length} ▾</span><select aria-label="Jump to step" value={index} onChange={e=>move(Number(e.target.value))}>{steps.map((s,i)=><option key={s.stepId} value={i}>Step {i+1} · {s.stage}</option>)}</select></label>{index+1<steps.length?<button onClick={()=>move(index+1)}>Next step</button>:<button onClick={onClose}>Finish reading</button>}</nav>
+    </footer>}</section>
 }
 export function CookTonight({plan:current,otherWeeks,operations,ingredients}:Props) {
   const now=useClock(30000)
@@ -143,6 +162,6 @@ export function LibraryCookingGuide({recipe,ingredients,onClose}:{recipe:RecipeV
   })
   const batch=batches.find(b=>b.multiplier===multiplier)
   if (!batch) return <section><h2>{recipe.identity.title}</h2><p>This revision needs a reviewed batch yield before cooking.</p>{source(recipe) && <a href={source(recipe)!}>Open original recipe</a>} <button onClick={onClose}>Back to My Recipes</button></section>
-  return <><label>Recipe scale <select value={multiplier} onChange={e=>setMultiplier(Number(e.target.value))}>{batches.map(b=><option key={b.multiplier} value={b.multiplier}>{b.multiplier}×</option>)}</select></label>
-    <Guide key={multiplier} recipe={recipe} batch={batch} session="my-recipes" fromLibrary ingredients={ingredients} onClose={onClose}/></>
+  const scaleControl=<label className="cook-scale"><span>Recipe scale</span><select value={multiplier} onChange={e=>setMultiplier(Number(e.target.value))}>{batches.map(b=><option key={b.multiplier} value={b.multiplier}>{b.multiplier}×</option>)}</select></label>
+  return <Guide key={multiplier} recipe={recipe} batch={batch} session="my-recipes" fromLibrary ingredients={ingredients} onClose={onClose} scaleControl={scaleControl}/>
 }
